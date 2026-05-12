@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GaiaTwin — Climate Missions</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: { DEFAULT: '#06141B', light: '#0A2030', deep: '#040e14' },
+            em: '#00C896',
+            sky: '#39A9FF',
+            cyan: '#22D3EE'
+          },
+          fontFamily: {
+            display: ['Syne', 'sans-serif'],
+            body: ['DM Sans', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --em: #4ade80;
+      --sky: #0ea5e9;
+      --cyan: #5eead4;
+      --navy: #051210;
+      --navy-light: #0c1f21;
+      --bg-deep: #051210;
+      --bg-mid: #0c1f21;
+      --bg-card: rgba(12, 46, 44, 0.55);
+      --cyan-dim: rgba(74, 222, 128, 0.14);
+      --cyan-glow: rgba(94, 234, 212, 0.42);
+      --blue: #0ea5e9;
+      --blue-light: #93c5fd;
+      --white: #ecfdf5;
+      --white-dim: rgba(236, 253, 245, 0.68);
+      --white-faint: rgba(236, 253, 245, 0.09);
+      --glass: rgba(12, 50, 48, 0.52);
+      --glass-border: rgba(94, 234, 212, 0.2);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-deep);
+      color: var(--white);
+      font-family: 'DM Sans', sans-serif;
+      cursor: none;
+      overflow: hidden;
+    }
+
+    #cursor {
+      position: fixed; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--em); pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%);
+      box-shadow: 0 0 12px var(--em), 0 0 30px var(--cyan-glow);
+      transition: transform .1s, background .2s;
+    }
+    #cursor-ring {
+      position: fixed; width: 36px; height: 36px; border-radius: 50%;
+      border: 1.5px solid var(--cyan-glow); pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%);
+      transition: all .18s ease;
+    }
+    body.hover-cursor #cursor { transform: translate(-50%,-50%) scale(1.5); }
+    body.hover-cursor #cursor-ring { width: 50px; height: 50px; border-color: var(--em); }
+
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+    }
+    .glass-strong {
+      background: rgba(5, 22, 20, 0.85);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(94, 234, 212, 0.18);
+    }
+
+    #app { display: flex; height: calc(100vh - 56px); margin-top: 56px; overflow: hidden; }
+
+    #sidebar {
+      width: 280px;
+      min-width: 280px;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid rgba(74, 222, 128, 0.1);
+      background: rgba(5, 18, 16, 0.92);
+      backdrop-filter: blur(20px);
+      overflow: hidden;
+      z-index: 10;
+    }
+    .sidebar-logo {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid rgba(74, 222, 128, 0.1);
+      flex-shrink: 0;
+    }
+    #mission-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0,200,150,.3) transparent;
+    }
+    #mission-list::-webkit-scrollbar { width: 4px; }
+    #mission-list::-webkit-scrollbar-thumb { background: rgba(0,200,150,.3); border-radius: 2px; }
+    .mission-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 12px; border-radius: 12px; cursor: pointer;
+      transition: background .2s, transform .15s;
+      margin-bottom: 4px; position: relative;
+    }
+    .mission-item:hover { background: rgba(74,222,128,.07); transform: translateX(2px); }
+    .mission-item.active {
+      background: rgba(74,222,128,.12);
+      border: 1px solid rgba(74,222,128,.25);
+    }
+    .mission-item.active::before {
+      content: '';
+      position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      width: 3px; height: 60%; background: var(--em);
+      border-radius: 0 3px 3px 0;
+    }
+    .mission-icon-wrap {
+      width: 36px; height: 36px; flex-shrink: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(74,222,128,.18), rgba(14,165,233,.18));
+      display: flex; align-items: center; justify-content: center;
+      color: var(--em);
+    }
+    .mission-item.active .mission-icon-wrap { background: linear-gradient(135deg, rgba(74,222,128,.3), rgba(14,165,233,.3)); }
+    .mission-item-name { font-size: 13px; font-weight: 500; color: #cdd8e0; flex: 1; line-height: 1.3; }
+    .mission-item.active .mission-item-name { color: #fff; }
+    .mission-done-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--em); flex-shrink: 0;
+      box-shadow: 0 0 6px var(--cyan-glow);
+    }
+    .mission-pending-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      border: 1.5px solid rgba(236,253,245,.2); flex-shrink: 0;
+    }
+    .sidebar-bottom {
+      padding: 12px; border-top: 1px solid rgba(74,222,128,.1);
+      flex-shrink: 0; display: flex; flex-direction: column; gap: 6px;
+    }
+    .sidebar-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 10px; cursor: pointer;
+      transition: background .2s; font-size: 13px; font-weight: 500;
+      background: transparent; border: none; color: #8fa8b8; width: 100%; text-align: left;
+    }
+    .sidebar-btn:hover { background: rgba(74,222,128,.06); color: var(--white); }
+    .sidebar-btn.active { background: rgba(74,222,128,.1); color: var(--em); border: 1px solid rgba(74,222,128,.2); }
+    .sidebar-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    #main-content {
+      flex: 1; overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0,200,150,.2) transparent;
+    }
+    #main-content::-webkit-scrollbar { width: 6px; }
+    #main-content::-webkit-scrollbar-thumb { background: rgba(0,200,150,.2); border-radius: 3px; }
+
+    .panel { display: none; padding: 32px; height: 100%; animation: fadeIn .25s ease; box-sizing: border-box; }
+    .panel.visible { display: flex; flex-direction: column; }
+    .panel-inner { flex: 1; display: flex; flex-direction: column; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .detail-header-icon {
+      width: 56px; height: 56px; border-radius: 16px; flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(0,200,150,.22), rgba(57,169,255,.22));
+      border: 1px solid rgba(0,200,150,.3);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--em);
+    }
+    .stat-card {
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px; padding: 14px 16px;
+    }
+
+    .task-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 13px 16px; background: rgba(74,222,128,.02);
+      border: 1px solid rgba(94,234,212,.08);
+      border-radius: 12px; cursor: pointer; transition: background .2s, border-color .2s;
+    }
+    .task-item:hover { background: rgba(74,222,128,.05); }
+    .task-item.done { background: rgba(74,222,128,.06); border-color: rgba(74,222,128,.2); }
+    .task-checkbox {
+      width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+      border: 2px solid rgba(94,234,212,.25); transition: all .2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .task-item.done .task-checkbox {
+      background: var(--em); border-color: var(--em);
+      box-shadow: 0 0 10px var(--cyan-glow);
+    }
+    .task-item.done .task-label { text-decoration: line-through; color: #5a7a8a; }
+    .task-label { font-size: 14px; color: var(--white-dim); transition: color .2s; }
+    .progress-bar-track {
+      height: 6px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, var(--em), var(--cyan));
+      transition: width .4s ease;
+    }
+
+    #upload-zone {
+      border: 2px dashed rgba(74,222,128,.25);
+      border-radius: 16px; padding: 28px;
+      text-align: center; cursor: pointer;
+      transition: border-color .2s, background .2s;
+      background: rgba(74,222,128,.03);
+    }
+    #upload-zone:hover, #upload-zone.drag-over {
+      border-color: rgba(74,222,128,.6);
+      background: rgba(74,222,128,.07);
+    }
+    #preview-img { max-width: 100%; border-radius: 12px; display: none; margin-top: 14px; }
+    .badge-verified {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.3);
+      color: var(--em); font-size: 12px; font-weight: 600;
+      padding: 4px 12px; border-radius: 999px;
+    }
+    .badge-time {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(14,165,233,.1); border: 1px solid rgba(14,165,233,.25);
+      color: var(--sky); font-size: 12px; font-weight: 600;
+      padding: 4px 12px; border-radius: 999px;
+    }
+
+    #reward-popup {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center;
+    }
+    #reward-popup.open { display: flex; animation: fadeIn .2s ease; }
+    .reward-box {
+      background: rgba(5, 22, 20, 0.92);
+      border: 2px solid rgba(74,222,128,.4);
+      border-radius: 28px; padding: 40px 36px;
+      max-width: 380px; width: 90%;
+      text-align: center;
+      box-shadow: 0 0 60px rgba(74,222,128,.2);
+      animation: popIn .3s cubic-bezier(.34,1.56,.64,1);
+    }
+    @keyframes popIn { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .reward-icon {
+      width: 80px; height: 80px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--em), var(--blue-light));
+      margin: 0 auto 20px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 30px var(--cyan-glow);
+      font-size: 36px;
+    }
+
+    .dash-card {
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px; padding: 22px;
+      backdrop-filter: blur(12px);
+    }
+    .dash-metric { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 700; }
+
+    #logout-popup {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(0,0,0,.7); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center;
+    }
+    #logout-popup.open { display: flex; animation: fadeIn .2s ease; }
+    .logout-box {
+      background: rgba(5, 22, 20, 0.94);
+      border: 1px solid rgba(94,234,212,.18);
+      border-radius: 22px; padding: 36px;
+      max-width: 340px; width: 90%; text-align: center;
+    }
+
+    #whatif-panel {
+      position: fixed; bottom: 86px; right: 28px; z-index: 100;
+      width: 340px;
+      display: none;
+      animation: slideUp .25s ease;
+    }
+    #whatif-panel.open { display: block; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .whatif-sim-bar {
+      height: 8px; background: rgba(255,255,255,.06); border-radius: 4px; overflow: hidden; margin-top: 6px;
+    }
+    .whatif-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, #ff4444, #ff8800);
+      transition: width .8s ease;
+    }
+    .whatif-fill.moderate { background: linear-gradient(90deg, #ff8800, #ffcc00); }
+    .whatif-fill.low { background: linear-gradient(90deg, #ffcc00, var(--em)); }
+
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    @keyframes pulse-glow { 0%,100% { box-shadow: 0 0 10px rgba(0,200,150,.3); } 50% { box-shadow: 0 0 22px rgba(0,200,150,.7); } }
+    .pulse-glow { animation: pulse-glow 2.5s ease-in-out infinite; }
+    @keyframes scan { 0% { transform: translateY(0); opacity: .5; } 100% { transform: translateY(100%); opacity: 0; } }
+
+    * { scrollbar-width: thin; scrollbar-color: rgba(74,222,128,.2) transparent; }
+
+    #top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px 0 0;
+      background: rgba(5, 18, 16, 0.88);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(74, 222, 128, 0.1);
+    }
+    .top-nav-left {
+      display: flex; align-items: center; height: 100%;
+      padding-left: 0;
+    }
+    .top-nav-logo {
+      width: 280px; min-width: 280px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 20px;
+      border-right: 1px solid rgba(74,222,128,.1);
+      height: 100%;
+    }
+    .top-nav-links {
+      display: flex; align-items: center; gap: 4px;
+      padding: 0 16px; height: 100%;
+    }
+    .top-nav-link {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 16px; border-radius: 8px;
+      font-size: 13px; font-weight: 500;
+      color: var(--white-dim); cursor: pointer;
+      transition: color .2s, background .2s;
+      text-decoration: none; border: 1px solid transparent;
+      position: relative; white-space: nowrap;
+    }
+    .top-nav-link:hover { color: var(--em); background: rgba(74,222,128,.06); }
+    .top-nav-link.active {
+      color: var(--em);
+      background: rgba(74,222,128,.1);
+      border-color: rgba(74,222,128,.2);
+    }
+    .top-nav-link::after {
+      content: ''; position: absolute; left: 50%; bottom: -1px;
+      width: 0; height: 2px; background: var(--em);
+      transform: translateX(-50%); border-radius: 2px;
+      transition: width .3s;
+    }
+    .top-nav-link:hover::after { width: 60%; }
+    .top-nav-link.active::after { width: 60%; }
+
+    .top-nav-right {
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    #top-logout-btn {
+      display: flex; align-items: center; gap: 7px;
+      padding: 7px 14px; border-radius: 8px;
+      background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.2);
+      color: #f87171; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: background .2s, border-color .2s;
+      font-family: 'DM Sans', sans-serif;
+    }
+    #top-logout-btn:hover { background: rgba(248,113,113,.15); border-color: rgba(248,113,113,.4); }
+    #top-logout-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    #user-profile-icon {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 12px 5px 5px;
+      border-radius: 30px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+    }
+    #user-profile-icon:hover { background: rgba(74,222,128,.12); border-color: rgba(74,222,128,.35); }
+    .profile-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--em), var(--blue-light));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; color: #042f2e; flex-shrink: 0;
+      box-shadow: 0 0 12px var(--cyan-glow);
+    }
+    .profile-name { font-size: 12px; font-weight: 600; color: var(--white); line-height: 1.2; }
+    .profile-level { font-size: 10px; color: var(--em); font-weight: 500; }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 100% 60% at 50% 0%, #134e4a 0%, #064e3b 42%, #051210 78%),
+        radial-gradient(ellipse 600px 400px at 80% 20%, rgba(74,222,128,.05) 0%, transparent 70%),
+        radial-gradient(ellipse 500px 300px at 10% 80%, rgba(14,165,233,.04) 0%, transparent 70%);
+    }
+    #app { position: relative; z-index: 1; }
+
+    .diff-easy { background: rgba(74,222,128,.15); color: var(--em); border: 1px solid rgba(74,222,128,.3); }
+    .diff-medium { background: rgba(14,165,233,.15); color: var(--sky); border: 1px solid rgba(14,165,233,.3); }
+    .diff-hard { background: rgba(255,80,80,.15); color: #f87171; border: 1px solid rgba(255,80,80,.3); }
+    .diff-badge { font-size: 10px; padding: 3px 10px; border-radius: 999px; font-weight: 600; display: inline-block; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--em), var(--blue-light));
+      color: #042f2e; font-weight: 700; border: none; cursor: pointer;
+      border-radius: 12px; padding: 12px 24px; font-size: 14px;
+      transition: opacity .2s, transform .15s, box-shadow .2s;
+      font-family: 'DM Sans', sans-serif;
+      box-shadow: 0 0 20px rgba(74,222,128,.25);
+    }
+    .btn-primary:hover { opacity: .9; transform: translateY(-1px); box-shadow: 0 0 30px rgba(74,222,128,.45); }
+    .btn-ghost {
+      background: rgba(74,222,128,.04); color: var(--white-dim); border: 1px solid var(--glass-border);
+      cursor: pointer; border-radius: 12px; padding: 12px 24px; font-size: 14px;
+      transition: background .2s; font-family: 'DM Sans', sans-serif;
+    }
+    .btn-ghost:hover { background: rgba(74,222,128,.09); color: var(--white); }
+
+    #btn-missions-nav {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 10px; cursor: pointer;
+      font-size: 13px; font-weight: 500;
+      background: rgba(74,222,128,.1); color: var(--em);
+      border: 1px solid rgba(74,222,128,.2); width: 100%; text-align: left;
+      font-family: 'DM Sans', sans-serif; transition: background .2s;
+    }
+    #btn-missions-nav:hover { background: rgba(74,222,128,.16); }
+    #btn-missions-nav svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .text-em { color: var(--em); }
+    .text-sky-c { color: var(--sky); }
+
+    .welcome-mission-card {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      cursor: pointer; transition: border-color .2s, background .2s, transform .15s;
+      backdrop-filter: blur(10px);
+    }
+    .welcome-mission-card:hover {
+      border-color: rgba(74,222,128,.35);
+      background: rgba(74,222,128,.06);
+      transform: translateX(3px);
+    }
+
+    /* ═══════════════════════════════════════════════════ */
+    /*  FUTURISTIC WHAT IF SIMULATION SYSTEM            */
+    /* ═══════════════════════════════════════════════════ */
+
+    #sim-overlay {
+      position: fixed; inset: 0; z-index: 150;
+      display: none; opacity: 0;
+      transition: opacity .35s cubic-bezier(.4,0,.2,1);
+    }
+    #sim-overlay.open { display: block; opacity: 1; }
+
+    #sim-backdrop {
+      position: absolute; inset: 0;
+      background: rgba(2, 10, 8, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    #sim-container {
+      position: absolute; top: 56px; right: 0; bottom: 0;
+      width: 520px; max-width: 100vw;
+      display: flex; flex-direction: column;
+      background: linear-gradient(165deg, rgba(5,22,20,.96) 0%, rgba(8,32,28,.94) 100%);
+      border-left: 1px solid rgba(74,222,128,.12);
+      box-shadow: -20px 0 60px rgba(0,0,0,.5), inset 1px 0 0 rgba(74,222,128,.06);
+      transform: translateX(100%);
+      transition: transform .4s cubic-bezier(.32,.72,0,1);
+      overflow: hidden;
+    }
+    #sim-overlay.open #sim-container { transform: translateX(0); }
+
+    #sim-scroll {
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(74,222,128,.25) transparent;
+    }
+    #sim-scroll::-webkit-scrollbar { width: 4px; }
+    #sim-scroll::-webkit-scrollbar-thumb { background: rgba(74,222,128,.25); border-radius: 2px; }
+
+    .sim-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid rgba(74,222,128,.1);
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .sim-header::after {
+      content: '';
+      position: absolute; bottom: 0; left: 24px; right: 24px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--em), var(--cyan), transparent);
+      opacity: .3;
+    }
+    .sim-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--em);
+      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sim-title-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--em);
+      box-shadow: 0 0 8px var(--em);
+      animation: simDotPulse 2s ease-in-out infinite;
+    }
+    @keyframes simDotPulse {
+      0%,100% { opacity: .5; transform: scale(.8); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    .sim-mission-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px; font-weight: 800;
+      color: var(--white);
+      line-height: 1.2;
+    }
+    .sim-close {
+      position: absolute; top: 20px; right: 20px;
+      width: 32px; height: 32px; border-radius: 8px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.08);
+      color: #7a9ab0; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; transition: background .2s, color .2s;
+    }
+    .sim-close:hover { background: rgba(248,113,113,.1); color: #f87171; border-color: rgba(248,113,113,.2); }
+
+    .sim-section {
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .sim-section-label {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: .15em; text-transform: uppercase;
+      color: #5a8a80; margin-bottom: 14px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .sim-section-label::before {
+      content: ''; width: 3px; height: 10px;
+      border-radius: 2px; background: var(--em);
+      opacity: .6;
+    }
+
+    /* Metric Cards */
+    .sim-metric-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .sim-metric-card {
+      background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 14px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .3s, background .3s;
+    }
+    .sim-metric-card.improved {
+      border-color: rgba(74,222,128,.2);
+      background: rgba(74,222,128,.04);
+    }
+    .sim-metric-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(74,222,128,.3), transparent);
+      opacity: 0;
+      transition: opacity .5s;
+    }
+    .sim-metric-card.improved::before { opacity: 1; }
+    .sim-metric-label {
+      font-size: 10px; color: #5a8a80; font-weight: 600;
+      letter-spacing: .06em; text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .sim-metric-values {
+      display: flex; align-items: baseline; gap: 8px;
+    }
+    .sim-metric-before {
+      font-size: 15px; color: #5a7a8a; font-weight: 600;
+      text-decoration: line-through;
+      text-decoration-color: rgba(90,122,138,.4);
+    }
+    .sim-metric-arrow {
+      font-size: 12px; color: var(--em); font-weight: 700;
+    }
+    .sim-metric-after {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px; font-weight: 800;
+      color: var(--em);
+      text-shadow: 0 0 20px rgba(74,222,128,.3);
+    }
+    .sim-metric-delta {
+      font-size: 10px; color: var(--em); font-weight: 700;
+      margin-top: 4px; opacity: .8;
+    }
+
+    /* Neural Canvas */
+    .sim-neural-wrap {
+      position: relative;
+      width: 100%; height: 200px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(0,0,0,.3);
+      border: 1px solid rgba(255,255,255,.05);
+    }
+    .sim-neural-wrap canvas {
+      width: 100%; height: 100%;
+      display: block;
+    }
+    .sim-neural-label {
+      position: absolute; bottom: 10px; left: 14px;
+      font-size: 9px; font-weight: 700;
+      letter-spacing: .12em; text-transform: uppercase;
+      color: rgba(94,234,212,.5);
+    }
+    .sim-neural-status {
+      position: absolute; top: 10px; right: 14px;
+      font-size: 9px; font-weight: 600;
+      color: var(--em);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .sim-neural-status-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--em);
+      animation: simDotPulse 1.5s ease-in-out infinite;
+    }
+
+    /* Chart */
+    .sim-chart-wrap {
+      position: relative;
+      width: 100%; height: 180px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(0,0,0,.2);
+      border: 1px solid rgba(255,255,255,.05);
+      padding: 14px;
+    }
+
+    /* Slider */
+    .sim-slider-wrap { margin-top: 4px; }
+    .sim-slider-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .sim-slider-label {
+      font-size: 12px; font-weight: 600; color: var(--white-dim);
+    }
+    .sim-slider-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px; font-weight: 800;
+      color: var(--cyan);
+      text-shadow: 0 0 15px rgba(94,234,212,.3);
+      transition: color .3s;
+    }
+    .sim-slider-track {
+      position: relative; width: 100%; height: 6px;
+      background: rgba(255,255,255,.06);
+      border-radius: 3px; cursor: pointer;
+    }
+    .sim-slider-fill {
+      position: absolute; left: 0; top: 0; height: 100%;
+      background: linear-gradient(90deg, rgba(74,222,128,.4), var(--cyan));
+      border-radius: 3px;
+      transition: width .15s ease;
+      box-shadow: 0 0 10px rgba(74,222,128,.2);
+    }
+    .sim-slider-thumb {
+      position: absolute; top: 50%;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--cyan);
+      border: 3px solid var(--bg-deep);
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      box-shadow: 0 0 12px rgba(94,234,212,.5), 0 0 24px rgba(94,234,212,.2);
+      transition: transform .15s, box-shadow .15s;
+      z-index: 2;
+    }
+    .sim-slider-thumb:hover {
+      transform: translate(-50%, -50%) scale(1.15);
+      box-shadow: 0 0 18px rgba(94,234,212,.7), 0 0 36px rgba(94,234,212,.3);
+    }
+    .sim-slider-thumb:active { cursor: grabbing; }
+    .sim-slider-marks {
+      display: flex; justify-content: space-between;
+      margin-top: 8px;
+    }
+    .sim-slider-marks span {
+      font-size: 9px; color: #3a6a60; font-weight: 600;
+    }
+
+    /* AI Insight */
+    .sim-ai-card {
+      background: linear-gradient(135deg, rgba(74,222,128,.06), rgba(94,234,212,.03));
+      border: 1px solid rgba(74,222,128,.15);
+      border-radius: 14px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .sim-ai-card::before {
+      content: '';
+      position: absolute; top: -50%; right: -50%;
+      width: 100%; height: 100%;
+      background: radial-gradient(circle, rgba(74,222,128,.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .sim-ai-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(74,222,128,.1);
+      border: 1px solid rgba(74,222,128,.2);
+      color: var(--em); font-size: 9px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px;
+      letter-spacing: .08em; text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .sim-ai-text {
+      font-size: 13px; color: var(--white-dim);
+      line-height: 1.7; position: relative; z-index: 1;
+    }
+    .sim-ai-text strong { color: var(--em); font-weight: 700; }
+    .sim-ai-text em { color: var(--cyan); font-style: normal; font-weight: 600; }
+
+    /* Reward Preview */
+    .sim-reward-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .sim-reward-card {
+      text-align: center;
+      background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 12px;
+      padding: 14px 10px;
+      transition: border-color .3s, background .3s;
+    }
+    .sim-reward-card.glow {
+      border-color: rgba(74,222,128,.25);
+      background: rgba(74,222,128,.05);
+    }
+    .sim-reward-icon { font-size: 22px; margin-bottom: 6px; }
+    .sim-reward-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 16px; font-weight: 800; color: var(--em);
+    }
+    .sim-reward-label {
+      font-size: 9px; color: #5a8a80; font-weight: 600;
+      letter-spacing: .06em; text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* CTA */
+    .sim-cta-wrap { padding: 18px 24px 24px; }
+    .sim-cta-btn {
+      width: 100%;
+      padding: 14px 24px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, var(--em), #34d399, var(--cyan));
+      background-size: 200% 200%;
+      animation: simCtaShimmer 3s ease infinite;
+      color: #042f2e;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px; font-weight: 800;
+      letter-spacing: .04em;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .2s;
+      box-shadow: 0 0 24px rgba(74,222,128,.3), 0 4px 20px rgba(0,0,0,.3);
+      position: relative;
+      overflow: hidden;
+    }
+    .sim-cta-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.15), transparent);
+      transform: translateX(-100%);
+      animation: simCtaSweep 2.5s ease-in-out infinite;
+    }
+    @keyframes simCtaShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes simCtaSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    .sim-cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 40px rgba(74,222,128,.5), 0 8px 30px rgba(0,0,0,.3);
+    }
+
+    /* What-if button on mission cards */
+    .sim-trigger-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 10px;
+      background: rgba(94,234,212,.08);
+      border: 1px solid rgba(94,234,212,.2);
+      color: var(--cyan); font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .2s;
+      font-family: 'DM Sans', sans-serif;
+      white-space: nowrap;
+    }
+    .sim-trigger-btn:hover {
+      background: rgba(94,234,212,.15);
+      border-color: rgba(94,234,212,.4);
+      box-shadow: 0 0 16px rgba(94,234,212,.2);
+    }
+    .sim-trigger-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    /* Scanning line effect */
+    .sim-scan-line {
+      position: absolute; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      opacity: 0; pointer-events: none;
+    }
+    .sim-scan-line.active {
+      animation: simScan 1.8s ease-in-out;
+    }
+    @keyframes simScan {
+      0% { top: 0; opacity: 0; }
+      10% { opacity: .4; }
+      90% { opacity: .4; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    @media (max-width: 640px) {
+      #sim-container { width: 100vw; top: 56px; }
+    }
+
+    .brand-logo-img {
+      object-fit: contain;
+      mix-blend-mode: screen;
+      filter: brightness(1.15) contrast(1.1);
+      pointer-events: none;
+      background: transparent;
+      border: none;
+      outline: none;
+      box-shadow: none;
+      border-radius: 0;
+      padding: 0;
+      margin: 0;
+      display: block;
+      width: 44px;
+      height: 44px;
+      -webkit-mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, black 30%, transparent 72%);
+      mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, black 30%, transparent 72%);
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<nav id="top-nav">
+  <div class="top-nav-left">
+    <div class="top-nav-logo">
+      <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306" alt="GaiaTwin Logo" class="brand-logo-img" onerror="this.style.display='none'">
+      <span style="font-family:'Syne',sans-serif;font-size:16px;font-weight:800;background:linear-gradient(135deg,var(--em),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Gaia<span style="font-weight:400;opacity:.8;">Twin</span></span>
+    </div>
+    <div class="top-nav-links">
+      <a href="/dashboard" class="top-nav-link" title="Home">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5z"></path>
+          <polyline points="9 21 9 12 15 12 15 21"></polyline>
+        </svg>
+        City Map
+      </a>
+      <a class="top-nav-link" onclick="showDashboard()" style="cursor:pointer;">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </a>
+      <a class="top-nav-link" onclick="openSimFromNav()" style="cursor:pointer;">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9.663 17h4.673M12 3v1m6.364 1.636-.707.707M21 12h-1M4 12H3m3.343-5.657-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        What If Simulator
+      </a>
+      <a class="top-nav-link active" id="nav-missions-link" onclick="showWelcome()" style="cursor:pointer;">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Missions
+      </a>
+    </div>
+  </div>
+  <div class="top-nav-right">
+    <a href="/userinfo" id="user-profile-icon" style="text-decoration:none;color:inherit;">
+      <div class="profile-avatar">AM</div>
+      <div>
+        <div class="profile-name">Arjun Mehta</div>
+        <div class="profile-level">Environmental Analyst</div>
+      </div>
+    </a>
+    <button id="top-logout-btn" onclick="openLogout()">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Logout
+    </button>
+  </div>
+</nav>
+
+<!-- Reward Popup -->
+<div id="reward-popup" role="dialog" aria-modal="true">
+  <div class="reward-box">
+    <div class="reward-icon animate-float">🌱</div>
+    <h2 style="font-family:'Syne',sans-serif;font-size:24px;font-weight:700;margin-bottom:6px;">Mission Complete!</h2>
+    <p style="color:#7a9ab0;font-size:14px;margin-bottom:24px;">You've made a real climate impact.</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);padding:12px 16px;border-radius:10px;">
+        <span style="color:#7a9ab0;font-size:14px;">Points Earned</span>
+        <span id="reward-pts" style="color:var(--em);font-weight:700;font-size:16px;">+500</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);padding:12px 16px;border-radius:10px;">
+        <span style="color:#7a9ab0;font-size:14px;">Badge Unlocked</span>
+        <span id="reward-badge" style="color:#fbbf24;font-weight:700;">🏅 EcoHero</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.05);padding:12px 16px;border-radius:10px;">
+        <span style="color:#7a9ab0;font-size:14px;">Rank Improved</span>
+        <span style="color:var(--sky);font-weight:700;">▲ #11</span>
+      </div>
+    </div>
+    <button class="btn-primary" style="width:100%" onclick="claimRewards()">Claim Rewards</button>
+  </div>
+</div>
+
+<!-- Logout Popup -->
+<div id="logout-popup" role="dialog" aria-modal="true">
+  <div class="logout-box glass-strong">
+    <div style="font-size:36px;margin-bottom:16px;">👋</div>
+    <h3 style="font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:8px;">Leaving already?</h3>
+    <p style="color:#7a9ab0;font-size:14px;margin-bottom:28px;">Your mission progress will be saved.</p>
+    <div style="display:flex;gap:12px;">
+      <button class="btn-ghost" style="flex:1" onclick="closeLogout()">Cancel</button>
+      <button class="btn-primary" style="flex:1;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!--  FUTURISTIC SIMULATION OVERLAY                     -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div id="sim-overlay">
+  <div id="sim-backdrop" onclick="closeSim()"></div>
+  <div id="sim-container">
+    <!-- Header -->
+    <div class="sim-header">
+      <div class="sim-title">
+        <span class="sim-title-dot"></span>
+        Mission Impact Simulation
+      </div>
+      <div class="sim-mission-name" id="sim-mission-title">—</div>
+      <button class="sim-close" onclick="closeSim()" aria-label="Close simulation">×</button>
+    </div>
+
+    <!-- Scrollable Content -->
+    <div id="sim-scroll">
+      <!-- Neural Network Visualization -->
+      <div class="sim-section" style="padding-bottom:12px;">
+        <div class="sim-section-label">Digital Twin Neural Map</div>
+        <div class="sim-neural-wrap" id="sim-neural-wrap">
+          <canvas id="sim-neural-canvas"></canvas>
+          <div class="sim-neural-label">Live City Network</div>
+          <div class="sim-neural-status">
+            <span class="sim-neural-status-dot"></span>
+            SCANNING
+          </div>
+          <div class="sim-scan-line" id="sim-scan-line"></div>
+        </div>
+      </div>
+
+      <!-- Projected Environmental Impact -->
+      <div class="sim-section">
+        <div class="sim-section-label">Projected Environmental Impact</div>
+        <div class="sim-metric-grid" id="sim-metric-grid"></div>
+      </div>
+
+      <!-- Live Impact Graph -->
+      <div class="sim-section">
+        <div class="sim-section-label">AQI Recovery Projection</div>
+        <div class="sim-chart-wrap">
+          <canvas id="sim-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Collective Participation Slider -->
+      <div class="sim-section">
+        <div class="sim-section-label">Collective Participation Engine</div>
+        <div class="sim-slider-wrap">
+          <div class="sim-slider-header">
+            <span class="sim-slider-label">Citizens Participating</span>
+            <span class="sim-slider-value" id="sim-slider-val">1,000</span>
+          </div>
+          <div class="sim-slider-track" id="sim-slider-track">
+            <div class="sim-slider-fill" id="sim-slider-fill"></div>
+            <div class="sim-slider-thumb" id="sim-slider-thumb"></div>
+          </div>
+          <div class="sim-slider-marks">
+            <span>100</span>
+            <span>2,500</span>
+            <span>5,000</span>
+            <span>7,500</span>
+            <span>10,000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Climate Insight -->
+      <div class="sim-section">
+        <div class="sim-ai-card">
+          <div class="sim-ai-badge">
+            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9.663 17h4.673M12 3v1m6.364 1.636-.707.707M21 12h-1M4 12H3m3.343-5.657-.707-.707m2.828 9.9a5 5 0 1 1 7.072 0l-.548.547A3.374 3.374 0 0 0 14 18.469V19a2 2 0 1 1-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            AI Climate Insight
+          </div>
+          <p class="sim-ai-text" id="sim-ai-text">Analyzing mission parameters...</p>
+        </div>
+      </div>
+
+      <!-- Reward Preview -->
+      <div class="sim-section" style="border-bottom:none;">
+        <div class="sim-section-label">Reward Preview</div>
+        <div class="sim-reward-grid" id="sim-reward-grid"></div>
+      </div>
+    </div>
+
+    <!-- CTA (fixed at bottom) -->
+    <div class="sim-cta-wrap" style="border-top:1px solid rgba(74,222,128,.1);background:rgba(5,22,20,.9);backdrop-filter:blur(12px);flex-shrink:0;">
+      <button class="sim-cta-btn" id="sim-cta-btn" onclick="acceptMissionFromSim()">
+        Accept Mission
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- App Shell -->
+<div id="app">
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306" alt="GaiaTwin Logo" class="brand-logo-img" style="width:44px;height:44px;flex-shrink:0;" onerror="this.style.display='none'">
+        <span style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;">Gaia<span style="color:var(--em);">Twin</span></span>
+      </div>
+      <div style="background:rgba(0,200,150,.07);border:1px solid rgba(0,200,150,.15);border-radius:10px;padding:10px 12px;">
+        <div style="font-size:11px;color:#7a9ab0;margin-bottom:2px;">YOUR PROFILE</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:13px;font-weight:600;">Arjun Mehta</span>
+          <span style="font-size:11px;color:var(--em);font-weight:700;" id="sb-points">12,400 pts</span>
+        </div>
+        <div style="font-size:11px;color:#7a9ab0;margin-top:2px;">Level 12 · <span id="sb-missions-done">12</span> missions done</div>
+      </div>
+    </div>
+    <nav id="mission-list" aria-label="Mission list"></nav>
+    <div class="sidebar-bottom">
+      <button id="btn-missions-nav" onclick="showMissions()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Missions
+      </button>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <!-- Welcome Panel -->
+    <section class="panel visible" id="panel-welcome" style="padding:0;flex-direction:row;overflow:hidden;">
+      <div style="flex:1;overflow-y:auto;padding:32px 28px;border-right:1px solid rgba(255,255,255,.06);">
+        <div style="margin-bottom:28px;">
+          <h1 style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;margin:0 0 8px;">Climate Missions <span style="color:var(--em);">Bangalore</span></h1>
+          <p style="color:#7a9ab0;font-size:14px;margin:0;">Select a mission from the list to take action and earn rewards.</p>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;">
+          <div class="dash-card" style="background:linear-gradient(135deg,rgba(0,200,150,.1),rgba(34,211,238,.06));border-color:rgba(0,200,150,.2);">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Active Missions</div>
+            <div style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--em);">6</div>
+          </div>
+          <div class="dash-card" style="background:linear-gradient(135deg,rgba(57,169,255,.1),rgba(34,211,238,.06));border-color:rgba(57,169,255,.2);">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;">Your Rank</div>
+            <div style="font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--sky);">#12</div>
+          </div>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;">All Missions</div>
+        <div id="welcome-mission-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+      <div style="width:300px;flex-shrink:0;overflow-y:auto;padding:32px 20px;display:flex;flex-direction:column;gap:16px;">
+        <div class="dash-card">
+          <div style="font-size:12px;font-weight:700;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;">Live AQI</div>
+          <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:6px;">
+            <span style="font-family:'Syne',sans-serif;font-size:38px;font-weight:800;color:#fbbf24;line-height:1;">87</span>
+            <span style="font-size:12px;color:#7a9ab0;padding-bottom:6px;">Moderate</span>
+          </div>
+          <div style="font-size:11px;color:#7a9ab0;">Bangalore avg · Updated 2m ago</div>
+          <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;text-align:center;">
+              <div style="font-size:11px;color:#7a9ab0;">PM2.5</div>
+              <div style="font-size:15px;font-weight:700;color:#fbbf24;">34</div>
+            </div>
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:8px;text-align:center;">
+              <div style="font-size:11px;color:#7a9ab0;">PM10</div>
+              <div style="font-size:15px;font-weight:700;color:#fb923c;">62</div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-card" style="background:linear-gradient(135deg,rgba(74,222,128,.06),rgba(94,234,212,.03));border-color:rgba(74,222,128,.15);">
+          <div style="font-size:12px;font-weight:700;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;">City Impact</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:#9ab;">Trees Planted</span><span style="color:var(--em);font-weight:700;">1,240</span></div>
+              <div class="progress-bar-track"><div class="progress-bar-fill" style="width:82%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:#9ab;">CO₂ Reduced</span><span style="color:var(--cyan);font-weight:700;">4.5t</span></div>
+              <div class="progress-bar-track"><div class="progress-bar-fill" style="width:60%;background:linear-gradient(90deg,var(--cyan),var(--sky))"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:#9ab;">Volunteers</span><span style="color:var(--sky);font-weight:700;">692</span></div>
+              <div class="progress-bar-track"><div class="progress-bar-fill" style="width:70%;background:linear-gradient(90deg,var(--sky),#a78bfa)"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mission Detail Panel -->
+    <section class="panel" id="panel-mission" style="padding:0;flex-direction:row;overflow:hidden;">
+      <div style="flex:1;overflow-y:auto;padding:32px 28px;" id="mission-detail-content"></div>
+      <div style="width:280px;flex-shrink:0;overflow-y:auto;padding:28px 20px;border-left:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:14px;" id="mission-right-panel">
+        <div class="dash-card">
+          <div style="font-size:11px;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;">Mission Stats</div>
+          <div id="mission-right-stats"></div>
+        </div>
+        <div class="dash-card" style="background:rgba(74,222,128,.05);border-color:rgba(74,222,128,.15);">
+          <div style="font-size:11px;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;">Climate Tip</div>
+          <div style="border-left:2px solid var(--em);padding-left:12px;">
+            <p style="font-family:'Syne',sans-serif;font-size:15px;font-weight:500;font-style:italic;color:var(--white);line-height:1.7;margin:0;letter-spacing:.01em;" id="mission-tip">Each tree absorbs ~22kg of CO₂ per year. Native species adapt faster and need less water.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Panel -->
+    <section class="panel" id="panel-dashboard" style="padding:0;flex-direction:row;overflow:hidden;">
+      <div style="flex:1;overflow-y:auto;padding:32px 28px;">
+        <h1 style="font-family:'Syne',sans-serif;font-size:30px;font-weight:800;margin:0 0 6px;">Missions</h1>
+        <p style="color:#7a9ab0;font-size:14px;margin:0 0 28px;">Your climate impact at a glance.</p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;">
+          <div class="dash-card">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;">Total Points</div>
+            <div class="dash-metric text-em" id="dash-points">12,400</div>
+          </div>
+          <div class="dash-card">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;">Missions Done</div>
+            <div class="dash-metric" style="color:var(--sky);" id="dash-missions">12</div>
+          </div>
+          <div class="dash-card">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;">Current Level</div>
+            <div class="dash-metric" style="color:var(--cyan);">12</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
+          <div class="dash-card">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;">CO₂ Saved</div>
+            <div class="dash-metric" style="color:#a78bfa;" id="dash-co2">4.5t</div>
+            <div style="font-size:12px;color:#7a9ab0;margin-top:6px;">≈ 18 trees planted</div>
+          </div>
+          <div class="dash-card">
+            <div style="font-size:11px;color:#7a9ab0;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;">Climate Impact Score</div>
+            <div class="dash-metric" style="color:#fb923c;">78<span style="font-size:20px;color:#7a9ab0;">/100</span></div>
+            <div class="progress-bar-track" style="margin-top:10px;"><div class="progress-bar-fill" style="width:78%;"></div></div>
+          </div>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;">Mission Breakdown</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;" id="dash-mission-grid"></div>
+      </div>
+      <div style="width:300px;flex-shrink:0;overflow-y:auto;padding:32px 20px;border-left:1px solid rgba(74,222,128,.08);display:flex;flex-direction:column;gap:14px;">
+        <div class="dash-card" style="background:linear-gradient(135deg,rgba(167,139,250,.07),rgba(236,72,153,.05));border-color:rgba(167,139,250,.2);">
+          <div style="font-size:11px;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;">Your Badges</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:18px;">
+            <span title="Planter">🌳</span><span title="Conservator">💧</span><span title="Grid Hero">⚡</span><span title="Guardian">🛡️</span><span style="opacity:.3;" title="Locked">♻️</span><span style="opacity:.3;" title="Locked">🌫️</span>
+          </div>
+        </div>
+        <div class="dash-card">
+          <div style="font-size:11px;color:#7a9ab0;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;">Next Mission</div>
+          <div style="font-size:14px;font-weight:600;margin-bottom:4px;">Waste Management</div>
+          <div style="font-size:12px;color:#7a9ab0;margin-bottom:8px;">Jayanagar · Easy · +400 pts</div>
+          <button class="btn-primary" style="width:100%;padding:9px;" onclick="selectMission(5)">Start Mission →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  DATA
+// ════════════════════════════════════════════════
+const ICONS = {
+  tree: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22v-7"/><path d="M9 9h6"/><path d="M12 3L4 15h16L12 3z"/></svg>`,
+  water: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+  bolt: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  shield: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+  recycle: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3-3 3-3"/><path d="M8.29 5.03 8.53 5a1.83 1.83 0 0 1 1.57.881l3.27 5.66"/><path d="M11.998 5l.104-.001a1.83 1.83 0 0 1 1.57.881l3.885 6.72"/></svg>`,
+  cloud: `<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+  check: `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`,
+  whatif: `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+};
+
+const missions = [
+  { id:1, icon:'tree',    title:'Tree Plantation',       area:'Koramangala',    impact:85, points:500, difficulty:'Easy',   location:'BBMP Park, 3rd Block',  time:'2 Hours', volunteers:124, description:'Plant 50 saplings to increase green cover and reduce local heat island effect. Use native species where possible for long-term growth.', badge:'🌳 Planter',
+    simMetrics:{ aqi:{b:152,a:145}, heat:{b:38,a:36}, green:{b:21,a:24}, carbon:{b:78,a:71} },
+    simInsight:'If <strong>5,000 citizens</strong> complete this mission, <em>Zone 3</em> may experience <strong>11% lower heat accumulation</strong> within 3 months. Green corridors could reduce PM2.5 by an estimated 8µg/m³.',
+    simGraphBase:[152,149,147,146,145,145,144,143], simGraphScale:.04 },
+  { id:2, icon:'water',   title:'Water Conservation',    area:'Whitefield',     impact:70, points:350, difficulty:'Medium', location:'Varthur Lake',          time:'3 Hours', volunteers:89,  description:'Install aerators in community taps and educate residents on usage patterns to reduce daily water consumption by 30%.', badge:'💧 Conservator',
+    simMetrics:{ aqi:{b:120,a:115}, heat:{b:34,a:33}, green:{b:18,a:20}, carbon:{b:65,a:60} },
+    simInsight:'With <strong>3,000+ participants</strong>, <em>Varthur Lake</em> recharge rate could improve by <strong>18%</strong>, reducing groundwater depletion risk significantly.',
+    simGraphBase:[120,118,117,116,115,115,114,114], simGraphScale:.035 },
+  { id:3, icon:'bolt',    title:'Electricity Optimization', area:'Indiranagar', impact:90, points:600, difficulty:'Hard',   location:'12th Main Street',      time:'4 Hours', volunteers:45,  description:'Replace old street lights with energy-efficient LEDs in designated zones. Estimated savings: 65% power reduction per street.', badge:'⚡ Grid Hero',
+    simMetrics:{ aqi:{b:140,a:128}, heat:{b:36,a:34}, green:{b:15,a:16}, carbon:{b:92,a:78} },
+    simInsight:'LED conversion across <em>Indiranagar</em> with <strong>2,000 supporters</strong> could slash zone emissions by <strong>15%</strong>, equivalent to removing 400 cars from roads.',
+    simGraphBase:[140,136,133,131,129,128,127,126], simGraphScale:.06 },
+  { id:4, icon:'shield',  title:'Flood Prevention',      area:'MG Road',        impact:95, points:800, difficulty:'Hard',   location:'Richmond Circle',       time:'5 Hours', volunteers:200, description:'Clear drainage systems and install flood barriers before monsoon season. Coordinate with BBMP for equipment access.', badge:'🛡️ Guardian',
+    simMetrics:{ aqi:{b:98,a:92}, heat:{b:32,a:31}, green:{b:22,a:23}, carbon:{b:55,a:50} },
+    simInsight:'Pre-monsoon prep by <strong>8,000 citizens</strong> could reduce <em>MG Road</em> flood duration by <strong>62%</strong>, saving an estimated ₹12Cr in annual damage.',
+    simGraphBase:[98,96,95,94,93,92,92,91], simGraphScale:.045 },
+  { id:5, icon:'recycle', title:'Waste Management',      area:'Jayanagar',      impact:75, points:400, difficulty:'Easy',   location:'Jayanagar 4th Block',   time:'2 Hours', volunteers:156, description:'Segregate household waste and set up composting units. Train residents on wet/dry/hazardous segregation.', badge:'♻️ Zero Waster',
+    simMetrics:{ aqi:{b:110,a:103}, heat:{b:35,a:34}, green:{b:19,a:21}, carbon:{b:70,a:63} },
+    simInsight:'If <strong>6,000 households</strong> adopt segregation, <em>Jayanagar</em> landfill load drops by <strong>40%</strong>, cutting methane emissions noticeably.',
+    simGraphBase:[110,108,106,105,104,103,103,102], simGraphScale:.05 },
+  { id:6, icon:'cloud',   title:'Carbon Reduction',      area:'Electronic City',impact:80, points:450, difficulty:'Medium', location:'Tech Park Campus',      time:'3 Hours', volunteers:78,  description:'Promote carpooling and cycling to work initiatives in IT parks. Set up cycle stands and coordinate with companies.', badge:'🌫️ Carbon Cutter',
+    simMetrics:{ aqi:{b:135,a:125}, heat:{b:37,a:35}, green:{b:14,a:15}, carbon:{b:88,a:76} },
+    simInsight:'Carpooling adoption by <strong>4,000 tech workers</strong> in <em>Electronic City</em> could cut peak-hour emissions by <strong>22%</strong> — equivalent to 1,200 trees.',
+    simGraphBase:[135,132,130,128,127,126,125,125], simGraphScale:.055 },
+];
+
+const TIPS = {
+  tree: 'Each tree absorbs ~22kg of CO₂/year. Native species adapt faster and need less water.',
+  water: 'Fixing one dripping tap saves up to 20 litres per day. Low-flow aerators cut usage by 30%.',
+  bolt: 'LED lights use 75% less energy than incandescent bulbs and last 25× longer.',
+  shield: 'Every 1m of cleared drainage reduces localised flooding risk by up to 40%.',
+  recycle: 'Composting diverts 30% of household waste from landfills, cutting methane emissions.',
+  cloud: 'One car off the road per week saves ~2.4kg of CO₂ — equivalent to planting 10 saplings.',
+};
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+let state = {
+  userPoints: 12400,
+  missionsDone: 12,
+  completedMissions: new Set(),
+  activeMissionId: null,
+  taskProgress: {},
+  uploadedProof: {},
+  rewardPending: null,
+  simMissionId: null,
+  simSliderValue: 1000,
+};
+
+const TASKS = ['Reach mission location', 'Complete climate action', 'Take geotag proof', 'Submit verification'];
+
+// ════════════════════════════════════════════════
+//  CURSOR
+// ════════════════════════════════════════════════
+(function initCursor() {
+  const cursor = document.getElementById('cursor');
+  const ring = document.getElementById('cursor-ring');
+  let mx = 0, my = 0, rx = 0, ry = 0;
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  });
+  function animRing() {
+    rx += (mx - rx) * .15; ry += (my - ry) * .15;
+    ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+    requestAnimationFrame(animRing);
+  }
+  animRing();
+  document.addEventListener('mouseover', e => {
+    if (e.target.closest('button,a,input,select,.mission-item,.task-item,.welcome-mission-card,label,.sim-slider-track,.sim-trigger-btn'))
+      document.body.classList.add('hover-cursor');
+    else document.body.classList.remove('hover-cursor');
+  });
+})();
+
+// ════════════════════════════════════════════════
+//  SIDEBAR BUILD
+// ════════════════════════════════════════════════
+function buildSidebar() {
+  const list = document.getElementById('mission-list');
+  list.innerHTML = '';
+  missions.forEach(m => {
+    const done = state.completedMissions.has(m.id);
+    const active = state.activeMissionId === m.id;
+    const el = document.createElement('div');
+    el.className = 'mission-item' + (active ? ' active' : '');
+    el.dataset.id = m.id;
+    el.innerHTML = `
+      <div class="mission-icon-wrap">${ICONS[m.icon]}</div>
+      <span class="mission-item-name">${m.title}</span>
+      ${done ? '<div class="mission-done-dot" title="Completed"></div>' : '<div class="mission-pending-dot"></div>'}
+    `;
+    el.addEventListener('click', () => selectMission(m.id));
+    list.appendChild(el);
+  });
+
+  const wl = document.getElementById('welcome-mission-list');
+  if (wl) {
+    wl.innerHTML = '';
+    missions.forEach(m => {
+      const done = state.completedMissions.has(m.id);
+      const el = document.createElement('div');
+      el.className = 'welcome-mission-card';
+      el.innerHTML = `
+        <div class="mission-icon-wrap">${ICONS[m.icon]}</div>
+        <div style="flex:1;">
+          <div style="font-weight:600;font-size:14px;">${m.title}</div>
+          <div style="font-size:12px;color:#7a9ab0;">${m.area} · ${m.time}</div>
+        </div>
+        <span class="diff-badge diff-${m.difficulty.toLowerCase()}">${m.difficulty}</span>
+        ${done ? '<span style="color:var(--em);font-size:12px;font-weight:700;">✓ Done</span>' : `<span style="color:var(--em);font-weight:700;font-size:14px;">+${m.points}</span>`}
+      `;
+      el.addEventListener('click', () => selectMission(m.id));
+      wl.appendChild(el);
+    });
+  }
+
+  document.getElementById('sb-points').textContent = state.userPoints.toLocaleString() + ' pts';
+  document.getElementById('sb-missions-done').textContent = state.missionsDone;
+}
+
+// ════════════════════════════════════════════════
+//  PANEL SWITCH
+// ════════════════════════════════════════════════
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('visible'));
+  document.getElementById(id).classList.add('visible');
+  document.getElementById('main-content').scrollTop = 0;
+  document.querySelectorAll('.top-nav-link').forEach(l => l.classList.remove('active'));
+  if (id === 'panel-dashboard') {
+    document.querySelectorAll('.top-nav-link')[1].classList.add('active');
+  } else if (id === 'panel-welcome' || id === 'panel-mission') {
+    document.getElementById('nav-missions-link').classList.add('active');
+  }
+}
+
+function showDashboard() {
+  state.activeMissionId = null;
+  buildSidebar();
+  showPanel('panel-dashboard');
+  buildDashboard();
+}
+
+function showMissions() { showWelcome(); }
+
+function showWelcome() {
+  state.activeMissionId = null;
+  buildSidebar();
+  showPanel('panel-welcome');
+}
+
+// ════════════════════════════════════════════════
+//  MISSION SELECT
+// ════════════════════════════════════════════════
+function selectMission(id) {
+  state.activeMissionId = id;
+  buildSidebar();
+  showPanel('panel-mission');
+  const m = missions.find(m => m.id === id);
+  buildMissionDetail(m);
+  buildMissionRightPanel(m);
+}
+
+function buildMissionRightPanel(m) {
+  const rs = document.getElementById('mission-right-stats');
+  if (rs) {
+    rs.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:#7a9ab0;">Difficulty</span><span class="diff-badge diff-${m.difficulty.toLowerCase()}">${m.difficulty}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:#7a9ab0;">Duration</span><span style="font-weight:600;">${m.time}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:#7a9ab0;">Impact</span><span style="color:var(--em);font-weight:700;">${m.impact}/100</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;"><span style="color:#7a9ab0;">Reward</span><span style="color:var(--cyan);font-weight:700;">+${m.points} pts</span></div>
+        <div style="margin-top:4px;">
+          <div style="font-size:10px;color:#7a9ab0;margin-bottom:4px;">Impact score</div>
+          <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${m.impact}%"></div></div>
+        </div>
+      </div>
+    `;
+  }
+  const tip = document.getElementById('mission-tip');
+  if (tip) tip.textContent = TIPS[m.icon] || TIPS.tree;
+}
+
+// ════════════════════════════════════════════════
+//  MISSION DETAIL
+// ════════════════════════════════════════════════
+function buildMissionDetail(m) {
+  if (!state.taskProgress[m.id]) state.taskProgress[m.id] = new Set();
+  const done = state.completedMissions.has(m.id);
+  const tasksDone = state.taskProgress[m.id];
+  const proofUploaded = !!state.uploadedProof[m.id];
+  const diffClass = m.difficulty === 'Easy' ? 'diff-easy' : m.difficulty === 'Medium' ? 'diff-medium' : 'diff-hard';
+
+  let html = `
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:28px;">
+      <div class="detail-header-icon">${ICONS[m.icon]}</div>
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+          <h1 style="font-family:'Syne',sans-serif;font-size:26px;font-weight:800;margin:0;">${m.title}</h1>
+          <span class="diff-badge ${diffClass}">${m.difficulty}</span>
+          ${done ? '<span style="background:rgba(0,200,150,.15);color:var(--em);border:1px solid rgba(0,200,150,.3);font-size:11px;padding:3px 10px;border-radius:999px;font-weight:700;">✓ COMPLETED</span>' : ''}
+        </div>
+        <p style="color:#7a9ab0;font-size:14px;margin:0;">📍 ${m.area} · ${m.location}</p>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;">
+      <div class="stat-card">
+        <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;">Impact</div>
+        <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--em);">${m.impact}<span style="font-size:13px;color:#7a9ab0;">/100</span></div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;">Reward</div>
+        <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--cyan);">+${m.points}</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;">Time</div>
+        <div style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700;">${m.time}</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:11px;color:#7a9ab0;margin-bottom:4px;">Volunteers</div>
+        <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--sky);">${m.volunteers}</div>
+      </div>
+    </div>
+
+    <div class="stat-card" style="margin-bottom:24px;">
+      <div style="font-size:12px;color:#7a9ab0;font-weight:600;letter-spacing:.08em;margin-bottom:8px;">MISSION BRIEF</div>
+      <p style="font-size:14px;line-height:1.7;color:#c5d5de;margin:0;">${m.description}</p>
+    </div>
+
+    <!-- What If Simulation Trigger -->
+    ${!done ? `
+    <div style="margin-bottom:24px;display:flex;align-items:center;gap:12px;">
+      <button class="sim-trigger-btn" onclick="openSim(${m.id})">
+        ${ICONS.whatif}
+        Run Impact Simulation
+      </button>
+      <span style="font-size:11px;color:#5a8a80;">Preview projected climate impact before starting</span>
+    </div>` : ''}
+
+    <div style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="font-size:14px;font-weight:600;color:#cdd;">Task Checklist</span>
+        <span style="font-size:12px;color:#7a9ab0;" id="task-count-${m.id}">${tasksDone.size}/${TASKS.length} done</span>
+      </div>
+      <div class="progress-bar-track" style="margin-bottom:14px;">
+        <div class="progress-bar-fill" id="task-prog-${m.id}" style="width:${(tasksDone.size/TASKS.length)*100}%"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;" id="checklist-${m.id}">
+  `;
+
+  TASKS.forEach((task, i) => {
+    const isDone = tasksDone.has(i);
+    html += `
+      <div class="task-item${isDone ? ' done' : ''}" id="task-${m.id}-${i}" onclick="toggleTask(${m.id}, ${i})">
+        <div class="task-checkbox">${isDone ? ICONS.check : ''}</div>
+        <span class="task-label">${task}</span>
+      </div>
+    `;
+  });
+
+  html += `</div></div>`;
+
+  const firstTwoDone = tasksDone.has(0) && tasksDone.has(1);
+  html += `
+    <div id="upload-section-${m.id}" style="margin-bottom:24px;${firstTwoDone ? '' : 'opacity:.4;pointer-events:none;'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="font-size:14px;font-weight:600;color:#cdd;">Upload Proof</span>
+        ${!firstTwoDone ? '<span style="font-size:11px;color:#7a9ab0;">Complete first 2 tasks to unlock</span>' : ''}
+      </div>
+      <label id="upload-zone" for="file-input-${m.id}">
+        <input type="file" id="file-input-${m.id}" accept="image/*" style="display:none;" onchange="handleUpload(${m.id}, this)">
+        <div style="font-size:28px;margin-bottom:8px;">📷</div>
+        <div style="font-size:14px;font-weight:600;margin-bottom:4px;">Click or drag to upload</div>
+        <div style="font-size:12px;color:#7a9ab0;">JPG, PNG, WebP · Geotag required</div>
+      </label>
+      <img id="preview-img-${m.id}" src="" alt="proof preview" style="max-width:100%;border-radius:14px;display:none;margin-top:14px;"/>
+      <div id="verify-badges-${m.id}" style="display:${proofUploaded ? 'flex' : 'none'};gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center;">
+        <span class="badge-verified">✓ Geo Verified</span>
+        <span class="badge-time" id="ts-badge-${m.id}">🕐 ${new Date().toLocaleTimeString()}</span>
+      </div>
+    </div>
+  `;
+
+  if (!done) {
+    html += `
+      <div style="display:flex;gap:12px;padding-top:8px;" id="action-btns-${m.id}">
+        <button class="btn-ghost" style="flex:1" onclick="showWelcome()">Start Later</button>
+        <button class="btn-primary" style="flex:1;opacity:${proofUploaded ? 1 : .45};${proofUploaded ? '' : 'cursor:not-allowed;'}" id="complete-btn-${m.id}" onclick="${proofUploaded ? `completeMission(${m.id})` : ''}">
+          ${proofUploaded ? '✓ Mark Complete' : '🔒 Upload proof first'}
+        </button>
+      </div>
+    `;
+  } else {
+    html += `<div style="text-align:center;padding:20px 0;color:var(--em);font-weight:700;font-size:16px;">🎉 Mission Completed! You earned the ${m.badge} badge.</div>`;
+  }
+
+  document.getElementById('mission-detail-content').innerHTML = html;
+}
+
+// ════════════════════════════════════════════════
+//  TASK TOGGLE
+// ════════════════════════════════════════════════
+function toggleTask(mId, taskIdx) {
+  if (!state.taskProgress[mId]) state.taskProgress[mId] = new Set();
+  const set = state.taskProgress[mId];
+  const el = document.getElementById(`task-${mId}-${taskIdx}`);
+  if (!el) return;
+
+  if (set.has(taskIdx)) {
+    set.delete(taskIdx);
+    el.classList.remove('done');
+    el.querySelector('.task-checkbox').innerHTML = '';
+  } else {
+    set.add(taskIdx);
+    el.classList.add('done');
+    el.querySelector('.task-checkbox').innerHTML = ICONS.check;
+  }
+
+  const pct = (set.size / TASKS.length) * 100;
+  const bar = document.getElementById(`task-prog-${mId}`);
+  const cnt = document.getElementById(`task-count-${mId}`);
+  if (bar) bar.style.width = pct + '%';
+  if (cnt) cnt.textContent = `${set.size}/${TASKS.length} done`;
+
+  const uploadSec = document.getElementById(`upload-section-${mId}`);
+  if (uploadSec && set.has(0) && set.has(1)) {
+    uploadSec.style.opacity = '1';
+    uploadSec.style.pointerEvents = 'auto';
+  }
+}
+
+// ════════════════════════════════════════════════
+//  PHOTO UPLOAD
+// ════════════════════════════════════════════════
+function handleUpload(mId, input) {
+  if (!input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(`preview-img-${mId}`);
+    if (img) { img.src = e.target.result; img.style.display = 'block'; }
+    setTimeout(() => {
+      state.uploadedProof[mId] = true;
+      const badges = document.getElementById(`verify-badges-${mId}`);
+      if (badges) {
+        badges.style.display = 'flex';
+        const ts = document.getElementById(`ts-badge-${mId}`);
+        if (ts) ts.textContent = '🕐 ' + new Date().toLocaleTimeString();
+      }
+      const btn = document.getElementById(`complete-btn-${mId}`);
+      if (btn) {
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+        btn.textContent = '✓ Mark Complete';
+        btn.onclick = () => completeMission(mId);
+      }
+    }, 900);
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+// ════════════════════════════════════════════════
+//  COMPLETE MISSION
+// ════════════════════════════════════════════════
+function completeMission(mId) {
+  const m = missions.find(x => x.id === mId);
+  if (!m) return;
+  state.rewardPending = m;
+  document.getElementById('reward-pts').textContent = '+' + m.points;
+  document.getElementById('reward-badge').textContent = m.badge;
+  document.getElementById('reward-popup').classList.add('open');
+}
+
+function claimRewards() {
+  const m = state.rewardPending;
+  if (!m) return;
+  state.completedMissions.add(m.id);
+  state.userPoints += m.points;
+  state.missionsDone += 1;
+  state.rewardPending = null;
+  document.getElementById('reward-popup').classList.remove('open');
+  buildSidebar();
+  selectMission(m.id);
+}
+
+// ════════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════════
+function buildDashboard() {
+  document.getElementById('dash-points').textContent = state.userPoints.toLocaleString();
+  document.getElementById('dash-missions').textContent = state.missionsDone;
+  const co2 = (4.5 + state.completedMissions.size * 0.3).toFixed(1) + 't';
+  document.getElementById('dash-co2').textContent = co2;
+
+  const grid = document.getElementById('dash-mission-grid');
+  if (grid) {
+    grid.innerHTML = '';
+    missions.forEach(m => {
+      const done = state.completedMissions.has(m.id);
+      const el = document.createElement('div');
+      el.style.cssText = 'padding:14px;border-radius:14px;cursor:pointer;transition:transform .15s,border-color .2s;border:1px solid ' + (done ? 'rgba(0,200,150,.3)' : 'rgba(255,255,255,.07)') + ';background:' + (done ? 'rgba(0,200,150,.07)' : 'rgba(255,255,255,.03)') + ';';
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <div style="width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,rgba(0,200,150,.2),rgba(57,169,255,.2));display:flex;align-items:center;justify-content:center;color:var(--em);">${ICONS[m.icon]}</div>
+          ${done ? '<span style="font-size:16px;">✅</span>' : '<span style="font-size:10px;color:#7a9ab0;">Pending</span>'}
+        </div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:3px;">${m.title}</div>
+        <div style="font-size:10px;color:#7a9ab0;">${m.area}</div>
+        <div style="font-size:11px;color:${done ? 'var(--em)' : '#7a9ab0'};margin-top:6px;font-weight:600;">${done ? '+' + m.points + ' pts earned' : '+' + m.points + ' pts'}</div>
+      `;
+      el.addEventListener('mouseenter', () => el.style.transform = 'translateY(-2px)');
+      el.addEventListener('mouseleave', () => el.style.transform = '');
+      el.addEventListener('click', () => selectMission(m.id));
+      grid.appendChild(el);
+    });
+  }
+}
+
+// ════════════════════════════════════════════════
+//  LOGOUT
+// ════════════════════════════════════════════════
+function openLogout() { document.getElementById('logout-popup').classList.add('open'); }
+function closeLogout() { document.getElementById('logout-popup').classList.remove('open'); }
+function doLogout() {
+  window.location.href = "/login";
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  FUTURISTIC SIMULATION SYSTEM
+// ═══════════════════════════════════════════════════════════════════════════
+
+let simChart = null;
+let neuralNodes = [];
+let neuralEdges = [];
+let neuralAnim = null;
+let neuralHealth = 0.3; // 0..1
+
+const METRIC_UNITS = {
+  aqi: { label: 'AQI', unit: '', lower: true },
+  heat: { label: 'Heat Index', unit: '°C', lower: true },
+  green: { label: 'Green Cover', unit: '%', lower: false },
+  carbon: { label: 'Carbon Emissions', unit: 'kt', lower: true },
+};
+
+// ── Open / Close ──
+function openSim(mId) {
+  const m = missions.find(x => x.id === mId);
+  if (!m) return;
+  state.simMissionId = mId;
+  state.simSliderValue = 1000;
+  neuralHealth = 0.3;
+
+  document.getElementById('sim-mission-title').textContent = m.title + ' — ' + m.area;
+
+  const overlay = document.getElementById('sim-overlay');
+  overlay.style.display = 'block';
+  requestAnimationFrame(() => {
+    overlay.classList.add('open');
+  });
+
+  // Trigger scan line
+  const scanLine = document.getElementById('sim-scan-line');
+  scanLine.classList.remove('active');
+  void scanLine.offsetWidth;
+  scanLine.classList.add('active');
+
+  // Build components after slide-in animation
+  setTimeout(() => {
+    buildSimMetrics(m);
+    buildSimChart(m, 1000);
+    buildSimSlider();
+    buildSimAI(m, 1000);
+    buildSimRewards(m);
+    initNeuralCanvas();
+    updateSimForSlider(1000);
+  }, 450);
+}
+
+function openSimFromNav() {
+  const mId = state.activeMissionId || 1;
+  openSim(mId);
+}
+
+function closeSim() {
+  const overlay = document.getElementById('sim-overlay');
+  overlay.classList.remove('open');
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    if (neuralAnim) cancelAnimationFrame(neuralAnim);
+    neuralAnim = null;
+    if (simChart) { simChart.destroy(); simChart = null; }
+  }, 400);
+}
+
+function acceptMissionFromSim() {
+  const mId = state.simMissionId;
+  closeSim();
+  setTimeout(() => selectMission(mId), 450);
+}
+
+// ── Metric Cards ──
+function buildSimMetrics(m) {
+  const grid = document.getElementById('sim-metric-grid');
+  const metrics = m.simMetrics;
+  let html = '';
+
+  Object.keys(metrics).forEach((key, idx) => {
+    const d = metrics[key];
+    const info = METRIC_UNITS[key];
+    const delta = info.lower ? d.b - d.a : d.a - d.b;
+    const sign = delta > 0 ? '↓' : '↑';
+    const absDelta = Math.abs(delta);
+    html += `
+      <div class="sim-metric-card" id="sim-mc-${key}" style="animation:fadeIn ${0.15 + idx * 0.08}s ease both;">
+        <div class="sim-metric-label">${info.label}</div>
+        <div class="sim-metric-values">
+          <span class="sim-metric-before">${d.b}${info.unit}</span>
+          <span class="sim-metric-arrow">→</span>
+          <span class="sim-metric-after" id="sim-ma-${key}">${d.a}${info.unit}</span>
+        </div>
+        <div class="sim-metric-delta" id="sim-md-${key}">${info.lower ? '↓' : '↑'} ${absDelta}${info.unit} improvement</div>
+      </div>
+    `;
+  });
+
+  grid.innerHTML = html;
+
+  // Animate "improved" class with stagger
+  setTimeout(() => {
+    Object.keys(metrics).forEach((key, idx) => {
+      setTimeout(() => {
+        const card = document.getElementById(`sim-mc-${key}`);
+        if (card) card.classList.add('improved');
+      }, 200 + idx * 120);
+    });
+  }, 100);
+}
+
+function updateSimMetrics(m, citizens) {
+  const factor = 0.3 + (citizens / 10000) * 0.7;
+  const metrics = m.simMetrics;
+
+  Object.keys(metrics).forEach(key => {
+    const d = metrics[key];
+    const info = METRIC_UNITS[key];
+    const range = info.lower ? d.b - d.a : d.a - d.b;
+    const improvement = range * factor;
+    const newVal = info.lower ? d.b - improvement : d.b + improvement;
+
+    const afterEl = document.getElementById(`sim-ma-${key}`);
+    const deltaEl = document.getElementById(`sim-md-${key}`);
+    if (afterEl) afterEl.textContent = Math.round(newVal * 10) / 10 + info.unit;
+    if (deltaEl) deltaEl.textContent = `${info.lower ? '↓' : '↑'} ${(improvement).toFixed(1)}${info.unit} projected`;
+  });
+}
+
+// ── Chart ──
+function buildSimChart(m, citizens) {
+  const ctx = document.getElementById('sim-chart').getContext('2d');
+  if (simChart) simChart.destroy();
+
+  const baseData = m.simGraphBase;
+  const factor = 0.3 + (citizens / 10000) * 0.7;
+  const scale = m.simGraphScale * factor;
+  const projData = baseData.map((v, i) => Math.round(v - (v * scale * (i + 1) / baseData.length)));
+
+  const labels = ['Now', '1M', '2M', '3M', '4M', '5M', '6M', '7M'];
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, 160);
+  gradient.addColorStop(0, 'rgba(74, 222, 128, 0.25)');
+  gradient.addColorStop(1, 'rgba(74, 222, 128, 0.0)');
+
+  simChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'AQI Projection',
+        data: projData,
+        borderColor: '#4ade80',
+        backgroundColor: gradient,
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: '#4ade80',
+        pointHoverBorderColor: '#051210',
+        pointHoverBorderWidth: 2,
+      }, {
+        label: 'Baseline',
+        data: baseData,
+        borderColor: 'rgba(90, 122, 138, 0.4)',
+        borderWidth: 1,
+        borderDash: [4, 4],
+        fill: false,
+        tension: 0.1,
+        pointRadius: 0,
+        pointHoverRadius: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600, easing: 'easeOutCubic' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(5, 22, 20, 0.9)',
+          borderColor: 'rgba(74, 222, 128, 0.3)',
+          borderWidth: 1,
+          titleColor: '#5a8a80',
+          bodyColor: '#4ade80',
+          titleFont: { size: 10, family: 'DM Sans' },
+          bodyFont: { size: 13, weight: '700', family: 'Syne' },
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: false,
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.03)', drawBorder: false },
+          ticks: { color: '#3a6a60', font: { size: 9, family: 'DM Sans' } },
+          border: { display: false },
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.03)', drawBorder: false },
+          ticks: { color: '#3a6a60', font: { size: 9, family: 'DM Sans' }, maxTicksLimit: 5 },
+          border: { display: false },
+        }
+      },
+      interaction: { intersect: false, mode: 'index' },
+    }
+  });
+}
+
+function updateSimChart(m, citizens) {
+  if (!simChart) return;
+  const baseData = m.simGraphBase;
+  const factor = 0.3 + (citizens / 10000) * 0.7;
+  const scale = m.simGraphScale * factor;
+  const projData = baseData.map((v, i) => Math.round(v - (v * scale * (i + 1) / baseData.length)));
+
+  simChart.data.datasets[0].data = projData;
+  simChart.update('active');
+}
+
+// ── Slider ──
+function buildSimSlider() {
+  const track = document.getElementById('sim-slider-track');
+  const fill = document.getElementById('sim-slider-fill');
+  const thumb = document.getElementById('sim-slider-thumb');
+  const valDisplay = document.getElementById('sim-slider-val');
+
+  updateSliderVisual(state.simSliderValue);
+
+  let dragging = false;
+
+  function getVal(e) {
+    const rect = track.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    let pct = (clientX - rect.left) / rect.width;
+    pct = Math.max(0, Math.min(1, pct));
+    return Math.round(100 + pct * 9900);
+  }
+
+  function onStart(e) {
+    dragging = true;
+    e.preventDefault();
+    const v = getVal(e);
+    state.simSliderValue = v;
+    updateSliderVisual(v);
+    updateSimForSlider(v);
+  }
+
+  function onMove(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    const v = getVal(e);
+    state.simSliderValue = v;
+    updateSliderVisual(v);
+    updateSimForSlider(v);
+  }
+
+  function onEnd() { dragging = false; }
+
+  track.addEventListener('mousedown', onStart);
+  track.addEventListener('touchstart', onStart, { passive: false });
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('mouseup', onEnd);
+  document.addEventListener('touchend', onEnd);
+
+  // Store cleanup (not strictly needed but good practice)
+  track._cleanup = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('mouseup', onEnd);
+    document.removeEventListener('touchend', onEnd);
+  };
+}
+
+function updateSliderVisual(val) {
+  const pct = (val - 100) / 9900;
+  const fill = document.getElementById('sim-slider-fill');
+  const thumb = document.getElementById('sim-slider-thumb');
+  const valDisplay = document.getElementById('sim-slider-val');
+
+  fill.style.width = (pct * 100) + '%';
+  thumb.style.left = (pct * 100) + '%';
+  valDisplay.textContent = val.toLocaleString();
+
+  // Color shift based on value
+  if (val > 7000) {
+    valDisplay.style.color = 'var(--em)';
+    valDisplay.style.textShadow = '0 0 20px rgba(74,222,128,.5)';
+  } else if (val > 3000) {
+    valDisplay.style.color = 'var(--cyan)';
+    valDisplay.style.textShadow = '0 0 15px rgba(94,234,212,.3)';
+  } else {
+    valDisplay.style.color = 'var(--sky)';
+    valDisplay.style.textShadow = '0 0 10px rgba(14,165,233,.2)';
+  }
+}
+
+function updateSimForSlider(citizens) {
+  const m = missions.find(x => x.id === state.simMissionId);
+  if (!m) return;
+
+  updateSimMetrics(m, citizens);
+  updateSimChart(m, citizens);
+  buildSimAI(m, citizens);
+
+  // Update neural health
+  neuralHealth = 0.3 + (citizens / 10000) * 0.7;
+
+  // Update reward cards glow
+  const cards = document.querySelectorAll('.sim-reward-card');
+  cards.forEach((c, i) => {
+    setTimeout(() => {
+      if (citizens > 3000 + i * 2000) c.classList.add('glow');
+      else c.classList.remove('glow');
+    }, i * 60);
+  });
+}
+
+// ── AI Insight ──
+function buildSimAI(m, citizens) {
+  const el = document.getElementById('sim-ai-text');
+  if (!el) return;
+
+  const baseInsight = m.simInsight;
+  // Dynamically adjust numbers based on citizens
+  let adjusted = baseInsight;
+
+  if (citizens >= 8000) {
+    adjusted = adjusted.replace(/<strong>[\d,]+ citizens?<\/strong>/, `<strong>${citizens.toLocaleString()} citizens</strong>`);
+  } else if (citizens >= 3000) {
+    adjusted = adjusted.replace(/<strong>[\d,]+ citizens?<\/strong>/, `<strong>${citizens.toLocaleString()} citizens</strong>`);
+  } else {
+    adjusted = adjusted.replace(/<strong>[\d,]+ citizens?<\/strong>/, `<strong>${citizens.toLocaleString()} citizens</strong>`);
+  }
+
+  // Typing effect
+  el.textContent = '';
+  let i = 0;
+  const plainText = adjusted.replace(/<[^>]+>/g, '');
+  let htmlBuffer = '';
+  let charIdx = 0;
+
+  clearInterval(el._typeInterval);
+
+  el._typeInterval = setInterval(() => {
+    if (charIdx >= adjusted.length) {
+      clearInterval(el._typeInterval);
+      return;
+    }
+
+    if (adjusted[charIdx] === '<') {
+      const closeIdx = adjusted.indexOf('>', charIdx);
+      if (closeIdx !== -1) {
+        htmlBuffer += adjusted.substring(charIdx, closeIdx + 1);
+        charIdx = closeIdx + 1;
+      } else {
+        htmlBuffer += adjusted[charIdx];
+        charIdx++;
+      }
+    } else {
+      htmlBuffer += adjusted[charIdx];
+      charIdx++;
+    }
+
+    el.innerHTML = htmlBuffer + '<span style="opacity:.4;animation:blink .6s step-end infinite;">|</span>';
+  }, 12);
+}
+
+// ── Rewards ──
+function buildSimRewards(m) {
+  const grid = document.getElementById('sim-reward-grid');
+  const newRank = Math.max(1, 12 - Math.ceil(state.missionsDone / 3));
+  grid.innerHTML = `
+    <div class="sim-reward-card">
+      <div class="sim-reward-icon">💚</div>
+      <div class="sim-reward-val">+${m.points}</div>
+      <div class="sim-reward-label">Green Points</div>
+    </div>
+    <div class="sim-reward-card">
+      <div class="sim-reward-icon">${m.badge.split(' ')[0]}</div>
+      <div class="sim-reward-val" style="font-size:13px;">${m.badge.split(' ').slice(1).join(' ')}</div>
+      <div class="sim-reward-label">Eco Badge</div>
+    </div>
+    <div class="sim-reward-card">
+      <div class="sim-reward-icon">📈</div>
+      <div class="sim-reward-val">#${newRank}</div>
+      <div class="sim-reward-label">Rank Target</div>
+    </div>
+  `;
+}
+
+// ── Neural Network Canvas ──
+function initNeuralCanvas() {
+  if (neuralAnim) cancelAnimationFrame(neuralAnim);
+
+  const canvas = document.getElementById('sim-neural-canvas');
+  const wrap = document.getElementById('sim-neural-wrap');
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = wrap.clientWidth * dpr;
+  canvas.height = wrap.clientHeight * dpr;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = wrap.clientWidth;
+  const H = wrap.clientHeight;
+
+  // Create nodes
+  neuralNodes = [];
+  const nodeCount = 22;
+  for (let i = 0; i < nodeCount; i++) {
+    neuralNodes.push({
+      x: 30 + Math.random() * (W - 60),
+      y: 20 + Math.random() * (H - 40),
+      r: 2 + Math.random() * 3,
+      pulse: Math.random() * Math.PI * 2,
+      speed: 0.01 + Math.random() * 0.02,
+    });
+  }
+
+  // Create edges (connect nearby nodes)
+  neuralEdges = [];
+  for (let i = 0; i < nodeCount; i++) {
+    for (let j = i + 1; j < nodeCount; j++) {
+      const dx = neuralNodes[i].x - neuralNodes[j].x;
+      const dy = neuralNodes[i].y - neuralNodes[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        neuralEdges.push({ a: i, b: j, dist, flow: Math.random() });
+      }
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw edges
+    neuralEdges.forEach(e => {
+      const a = neuralNodes[e.a];
+      const b = neuralNodes[e.b];
+      const healthAlpha = 0.06 + neuralHealth * 0.2;
+
+      // Base edge
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(74, 222, 128, ${healthAlpha * 0.5})`;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+
+      // Flowing pulse along edge
+      e.flow += 0.003 + neuralHealth * 0.008;
+      if (e.flow > 1) e.flow -= 1;
+      const px = a.x + (b.x - a.x) * e.flow;
+      const py = a.y + (b.y - a.y) * e.flow;
+
+      ctx.beginPath();
+      ctx.arc(px, py, 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(94, 234, 212, ${0.3 + neuralHealth * 0.6})`;
+      ctx.fill();
+    });
+
+    // Draw nodes
+    neuralNodes.forEach(n => {
+      n.pulse += n.speed;
+      const pulseScale = 1 + Math.sin(n.pulse) * 0.3 * neuralHealth;
+      const glowRadius = n.r * pulseScale * (1.5 + neuralHealth * 2);
+      const nodeAlpha = 0.3 + neuralHealth * 0.7;
+
+      // Glow
+      const grd = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, glowRadius);
+      grd.addColorStop(0, `rgba(74, 222, 128, ${nodeAlpha * 0.5})`);
+      grd.addColorStop(1, 'rgba(74, 222, 128, 0)');
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, glowRadius, 0, Math.PI * 2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+
+      // Core
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r * pulseScale, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(94, 234, 212, ${nodeAlpha})`;
+      ctx.fill();
+    });
+
+    // Ambient glow in center when health is high
+    if (neuralHealth > 0.6) {
+      const ambGrd = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.5);
+      ambGrd.addColorStop(0, `rgba(74, 222, 128, ${(neuralHealth - 0.6) * 0.08})`);
+      ambGrd.addColorStop(1, 'rgba(74, 222, 128, 0)');
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, W * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = ambGrd;
+      ctx.fill();
+    }
+
+    neuralAnim = requestAnimationFrame(draw);
+  }
+
+  draw();
+}
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+buildSidebar();
+document.getElementById("cityMapBtn").addEventListener("click", function () {
+  window.location.href = "/dashboard";
+});
+</script>
+</body>
+</html>

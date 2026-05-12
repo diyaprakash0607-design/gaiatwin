@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gaia — What If Simulation Engine</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Rajdhani:wght@300;400;500&family=Orbitron:wght@400;500;600;700;800;900&family=Exo+2:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#040f0a;--bg-mid:#061a0e;
+  --teal:#00c875;--teal-dim:rgba(0,200,117,0.18);--teal-glow:rgba(0,200,117,0.45);
+  --mint:#3dffa0;--blue-accent:#6be4ff;
+  --panel-bg:rgba(4,18,10,0.72);--border:rgba(0,200,117,0.18);--border-hi:rgba(0,200,117,0.42);
+  --text:#dfffed;--muted:rgba(160,230,190,0.45);
+  --bg-deep:#040e08;--bg-primary:#071a0f;--bg-card:rgba(8,32,18,0.65);--bg-card-solid:#0a2014;
+  --accent:#00e676;--accent-dim:#00c853;--accent-glow:rgba(0,230,118,0.35);--accent-subtle:rgba(0,230,118,0.08);
+  --teal2:#00bfa5;--teal2-glow:rgba(0,191,165,0.3);--amber:#ffab00;--red-warn:#ff5252;
+  --text-primary:#e8f5e9;--text-secondary:#81c784;--text-muted:#4a7c5a;
+  --border2:rgba(0,230,118,0.12);--border-active2:rgba(0,230,118,0.35);
+}
+html,body{min-height:100vh;background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--text);overflow-x:hidden;cursor:none}
+
+.cursor-dot{position:fixed;width:6px;height:6px;border-radius:50%;background:var(--mint);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s,background .2s;box-shadow:0 0 8px rgba(61,255,160,0.8),0 0 20px rgba(61,255,160,0.3);mix-blend-mode:screen}
+.cursor-dot.expanded{width:14px;height:14px;background:var(--teal);box-shadow:0 0 16px rgba(0,200,117,1),0 0 40px rgba(0,200,117,0.5)}
+.cursor-ring{position:fixed;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(0,200,117,0.35);pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .35s cubic-bezier(.22,1,.36,1),height .35s cubic-bezier(.22,1,.36,1),border-color .3s}
+.cursor-ring.expanded{width:56px;height:56px;border-color:rgba(0,200,117,0.6)}
+.cursor-glow{position:fixed;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(0,200,117,0.06) 0%,rgba(0,200,117,0.02) 40%,transparent 70%);pointer-events:none;z-index:4;transform:translate(-50%,-50%)}
+
+.bg-radial{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 70% 65% at 68% 44%,rgba(0,120,60,0.55) 0%,transparent 70%),radial-gradient(ellipse 45% 40% at 72% 46%,rgba(0,180,90,0.30) 0%,transparent 60%),radial-gradient(ellipse 100% 80% at 50% 50%,#061a0e 0%,#040f0a 100%);pointer-events:none}
+#waves-canvas{position:fixed;inset:0;z-index:1;pointer-events:none}
+.scan-h{position:fixed;left:0;right:0;height:1px;z-index:3;background:linear-gradient(90deg,transparent,rgba(0,200,117,0.3),transparent);animation:scanH 9s linear infinite;pointer-events:none}
+@keyframes scanH{0%{top:-2px;opacity:0}5%{opacity:1}95%{opacity:.5}100%{top:100vh;opacity:0}}
+#particlesBg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none}
+
+.logo-img{width:38px;height:38px;border-radius:9px;object-fit:cover;flex-shrink:0;transition:filter .3s,transform .3s;mix-blend-mode:screen;filter:brightness(1.15) saturate(1.3)}
+.logo-img:hover{filter:brightness(1.35) saturate(1.6) drop-shadow(0 0 8px rgba(0,200,117,0.7));transform:scale(1.07)}
+.logo-img-nav{width:34px;height:34px;border-radius:8px;object-fit:cover;flex-shrink:0;mix-blend-mode:screen;filter:brightness(1.15) saturate(1.3)}
+.logo-img-footer{width:44px;height:44px;border-radius:12px;object-fit:cover;flex-shrink:0;mix-blend-mode:screen;filter:brightness(1.15) saturate(1.3)}
+
+.nav{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 32px;height:58px;background:rgba(4,12,8,0.65);border-bottom:1px solid rgba(0,200,117,0.1);backdrop-filter:blur(12px)}
+.nav-logo{display:flex;align-items:center;gap:10px;font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--teal);letter-spacing:-.5px;text-shadow:0 0 24px rgba(0,200,117,0.6);text-decoration:none}
+.nav-logo-name{color:#fff}.nav-logo-name span{color:var(--teal)}
+.nav-links{display:flex;gap:20px;list-style:none;align-items:center}
+.nav-links a{color:rgba(200,240,215,0.7);font-size:13px;font-weight:500;text-decoration:none;letter-spacing:.3px;transition:color .2s;cursor:none;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.nav-links a:hover{color:var(--teal)}
+.nav-links a i{font-size:14px}
+.nav-logout{display:inline-flex;align-items:center;gap:6px;padding:7px 20px;border:1.5px solid #e53935;border-radius:24px;color:#ff5252;font-size:14px;font-weight:600;font-family:'Syne',sans-serif;text-decoration:none;transition:background .2s,color .2s,box-shadow .2s;letter-spacing:.5px;cursor:none;background:transparent}
+.nav-logout i{font-size:15px}
+.nav-logout:hover{background:#e53935;color:#fff;box-shadow:0 0 18px rgba(229,57,53,0.45)}
+
+#page-input{position:relative;z-index:5;max-width:680px;margin:0 auto;padding:82px 28px 52px;transition:opacity .6s,transform .6s}
+#page-input.hiding{opacity:0;transform:translateY(-40px) scale(0.97);pointer-events:none}
+
+.head-title{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;line-height:1.2;letter-spacing:-.5px;color:#fff;margin-bottom:4px}
+.head-title .accent-green{color:var(--teal)}.head-title .accent-blue{color:var(--blue-accent)}
+.head-sub{font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:2px;color:var(--muted);margin-bottom:22px}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(0,200,117,0.35),rgba(0,200,117,0.1),transparent);margin:0 0 20px}
+.controls{display:grid;gap:10px}
+
+.ctrl{background:var(--panel-bg);border:1px solid var(--border);border-radius:14px;padding:14px 18px 12px;position:relative;overflow:hidden;transition:border-color .3s,background .3s;backdrop-filter:blur(10px)}
+.ctrl::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3.5px;border-radius:14px 0 0 14px;opacity:.75;transition:opacity .3s}
+.ctrl:hover{border-color:var(--border-hi);background:rgba(0,40,18,0.82)}.ctrl:hover::before{opacity:1}
+.c-aqi::before{background:linear-gradient(180deg,#ff6b35,#ff9f1c)}
+.c-rain::before{background:linear-gradient(180deg,#4fc3f7,#0288d1)}
+.c-temp::before{background:linear-gradient(180deg,#ff5252,#ff9800)}
+.c-flood::before{background:linear-gradient(180deg,#7c4dff,#448aff)}
+.c-traffic::before{background:linear-gradient(180deg,#ff80ab,#f06292)}
+.c-tree::before{background:linear-gradient(180deg,#3dffa0,#1de9b6)}
+.c-ind::before{background:linear-gradient(180deg,#b0bec5,#607d8b)}
+.c-br{position:absolute;width:11px;height:11px;border-color:rgba(0,200,117,0.3);border-style:solid}
+.tl{top:0;left:0;border-width:1px 0 0 1px}.tr{top:0;right:0;border-width:1px 1px 0 0}.bl{bottom:0;left:0;border-width:0 0 1px 1px}.br{bottom:0;right:0;border-width:0 1px 1px 0}
+.ctrl-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ctrl-left{display:flex;align-items:center;gap:9px}
+.ico{width:29px;height:29px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.c-aqi .ico{background:rgba(255,107,53,.14);color:#ff9f1c;border:1px solid rgba(255,107,53,.26)}
+.c-rain .ico{background:rgba(79,195,247,.12);color:#4fc3f7;border:1px solid rgba(79,195,247,.26)}
+.c-temp .ico{background:rgba(255,82,82,.12);color:#ff7043;border:1px solid rgba(255,82,82,.26)}
+.c-flood .ico{background:rgba(124,77,255,.12);color:#7c4dff;border:1px solid rgba(124,77,255,.26)}
+.c-traffic .ico{background:rgba(255,128,171,.12);color:#f06292;border:1px solid rgba(255,128,171,.26)}
+.c-tree .ico{background:rgba(61,255,160,.10);color:#3dffa0;border:1px solid rgba(61,255,160,.26)}
+.c-ind .ico{background:rgba(176,190,197,.09);color:#b0bec5;border:1px solid rgba(176,190,197,.20)}
+.lbl{font-size:13px;font-weight:500;color:rgba(200,240,210,.88);letter-spacing:.4px}
+.badge{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;padding:3px 11px;border-radius:20px;min-width:58px;text-align:center;transition:transform .15s;letter-spacing:.5px}
+.c-aqi .badge{background:rgba(255,107,53,.14);color:#ff9f1c;border:1px solid rgba(255,107,53,.30)}
+.c-rain .badge{background:rgba(79,195,247,.12);color:#4fc3f7;border:1px solid rgba(79,195,247,.30)}
+.c-temp .badge{background:rgba(255,82,82,.12);color:#ff7043;border:1px solid rgba(255,82,82,.30)}
+.c-flood .badge{background:rgba(124,77,255,.12);color:#7c4dff;border:1px solid rgba(124,77,255,.30)}
+.c-traffic .badge{background:rgba(255,128,171,.12);color:#f06292;border:1px solid rgba(255,128,171,.30)}
+.c-tree .badge{background:rgba(61,255,160,.10);color:#3dffa0;border:1px solid rgba(61,255,160,.30)}
+.c-ind .badge{background:rgba(176,190,197,.09);color:#b0bec5;border:1px solid rgba(176,190,197,.20)}
+
+.slider-wrap{position:relative}
+.slider{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;outline:none;cursor:none;transition:height .2s}
+.slider:hover{height:5px}
+.c-aqi .slider{background:linear-gradient(90deg,#ff6b35 var(--p,30%),rgba(255,255,255,.07) var(--p,30%))}
+.c-rain .slider{background:linear-gradient(90deg,#4fc3f7 var(--p,15%),rgba(255,255,255,.07) var(--p,15%))}
+.c-temp .slider{background:linear-gradient(90deg,#ff5252 var(--p,59%),rgba(255,255,255,.07) var(--p,59%))}
+.c-flood .slider{background:linear-gradient(90deg,#7c4dff var(--p,32%),rgba(255,255,255,.07) var(--p,32%))}
+.c-traffic .slider{background:linear-gradient(90deg,#f06292 var(--p,65%),rgba(255,255,255,.07) var(--p,65%))}
+.c-tree .slider{background:linear-gradient(90deg,#3dffa0 var(--p,40%),rgba(255,255,255,.07) var(--p,40%))}
+.c-ind .slider{background:linear-gradient(90deg,#b0bec5 var(--p,36%),rgba(255,255,255,.07) var(--p,36%))}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;cursor:none;border:2.5px solid rgba(0,15,6,.9);transition:transform .15s,box-shadow .15s}
+.slider:active::-webkit-slider-thumb{transform:scale(1.28)}
+.c-aqi .slider::-webkit-slider-thumb{background:#ff9f1c;box-shadow:0 0 9px rgba(255,159,28,.8)}
+.c-rain .slider::-webkit-slider-thumb{background:#4fc3f7;box-shadow:0 0 9px rgba(79,195,247,.8)}
+.c-temp .slider::-webkit-slider-thumb{background:#ff7043;box-shadow:0 0 9px rgba(255,112,67,.8)}
+.c-flood .slider::-webkit-slider-thumb{background:#7c4dff;box-shadow:0 0 9px rgba(124,77,255,.8)}
+.c-traffic .slider::-webkit-slider-thumb{background:#f06292;box-shadow:0 0 9px rgba(240,98,146,.8)}
+.c-tree .slider::-webkit-slider-thumb{background:#3dffa0;box-shadow:0 0 9px rgba(61,255,160,.8)}
+.c-ind .slider::-webkit-slider-thumb{background:#b0bec5;box-shadow:0 0 7px rgba(176,190,197,.55)}
+.range-lbl{display:flex;justify-content:space-between;font-size:10px;color:rgba(150,200,160,.32);margin-top:5px;letter-spacing:.4px}
+
+.run-wrap{margin-top:24px;position:relative}
+@property --angle{syntax:'<angle>';inherits:false;initial-value:0deg}
+.run-ring{position:absolute;inset:-7px;border-radius:20px;border:1.5px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,conic-gradient(from var(--angle),#00c875,#3dffa0,#6be4ff,#00c875 50%,transparent 62%,transparent 100%) border-box;animation:rotateBorder 3s linear infinite;pointer-events:none}
+@keyframes rotateBorder{to{--angle:360deg}}
+.run-btn{position:relative;width:100%;padding:17px 24px;background:linear-gradient(135deg,rgba(0,80,35,0.6) 0%,rgba(0,160,70,0.38) 45%,rgba(0,100,45,0.55) 100%);border:1.5px solid rgba(0,200,117,0.6);border-radius:14px;cursor:none;font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#3dffa0;letter-spacing:3px;text-transform:uppercase;overflow:hidden;transition:letter-spacing .3s,color .3s,border-color .3s,transform .2s,box-shadow .2s;animation:btnBreath 3.5s ease-in-out infinite}
+@keyframes btnBreath{0%,100%{box-shadow:0 0 20px rgba(0,200,117,0.35),0 0 55px rgba(0,200,117,0.09),inset 0 0 28px rgba(0,180,90,0.07)}50%{box-shadow:0 0 40px rgba(0,200,117,0.6),0 0 90px rgba(0,200,117,0.2),inset 0 0 45px rgba(0,180,90,0.16)}}
+.run-btn::before{content:'';position:absolute;top:0;left:-80%;width:55%;height:100%;background:linear-gradient(90deg,transparent,rgba(0,255,140,0.2),rgba(0,255,140,0.36),rgba(0,255,140,0.2),transparent);transform:skewX(-18deg);animation:shimmer 3.2s ease-in-out infinite}
+@keyframes shimmer{0%{left:-80%}60%{left:130%}100%{left:130%}}
+.run-btn::after{content:'';position:absolute;bottom:0;left:18%;right:18%;height:2px;background:linear-gradient(90deg,transparent,#3dffa0,#6be4ff,#3dffa0,transparent);border-radius:0 0 14px 14px;animation:edgeGlow 2.8s ease-in-out infinite alternate}
+@keyframes edgeGlow{0%{opacity:.4;filter:blur(1px)}100%{opacity:1;filter:blur(0)}}
+.run-btn:hover{letter-spacing:4.5px;color:#aaffcc;border-color:rgba(0,255,140,.85);animation:none;box-shadow:0 0 55px rgba(0,200,117,.7),0 12px 45px rgba(0,0,0,.55),inset 0 0 55px rgba(0,200,117,.2);transform:translateY(-2px)}
+.run-btn:active{transform:translateY(0) scale(.99);box-shadow:0 0 80px rgba(0,255,140,.85),inset 0 0 60px rgba(0,200,117,.32) !important;animation:none}
+.run-btn.running{animation:runPulse .65s ease-in-out infinite alternate !important;pointer-events:none;color:#6be4ff}
+@keyframes runPulse{0%{box-shadow:0 0 22px rgba(107,228,255,.4);opacity:.72}100%{box-shadow:0 0 55px rgba(107,228,255,.8);opacity:1}}
+.btn-inner{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:12px}
+.btn-rocket{font-size:20px;animation:rocketBob 2s ease-in-out infinite alternate;display:inline-block}
+@keyframes rocketBob{0%{transform:translateY(0) rotate(-8deg)}100%{transform:translateY(-4px) rotate(4deg)}}
+.run-progress{height:3px;background:rgba(0,200,117,.1);border-radius:2px;margin-top:10px;overflow:hidden;opacity:0;transition:opacity .3s}
+.run-progress.visible{opacity:1}
+.run-progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#00c875,#3dffa0,#6be4ff,#3dffa0,#00c875);background-size:300% 100%;border-radius:2px;transition:width .12s linear;animation:progressShimmer 2s linear infinite}
+@keyframes progressShimmer{0%{background-position:300% 0}100%{background-position:-300% 0}}
+.footer-lbl{text-align:center;margin-top:24px;font-family:'Syne',sans-serif;font-size:10px;letter-spacing:2px;color:rgba(0,200,117,0.22)}
+
+#page-results{display:none;position:relative;z-index:5;font-family:'Exo 2',sans-serif;color:var(--text-primary);min-height:100vh}
+#page-results.showing{display:block;animation:pageSlideIn 1s cubic-bezier(0.22,1,0.36,1) forwards}
+@keyframes pageSlideIn{from{opacity:0;transform:translateY(40px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.stagger>*{opacity:0;animation:fadeUp .8s cubic-bezier(0.22,1,0.36,1) forwards}
+.stagger>*:nth-child(1){animation-delay:.1s}.stagger>*:nth-child(2){animation-delay:.2s}.stagger>*:nth-child(3){animation-delay:.3s}.stagger>*:nth-child(4){animation-delay:.4s}.stagger>*:nth-child(5){animation-delay:.5s}.stagger>*:nth-child(6){animation-delay:.6s}.stagger>*:nth-child(7){animation-delay:.7s}.stagger>*:nth-child(8){animation-delay:.8s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.holo-card{background:var(--bg-card);border:1px solid var(--border2);border-radius:16px;backdrop-filter:blur(20px);position:relative;overflow:hidden;transition:all .4s cubic-bezier(0.22,1,0.36,1)}
+.holo-card::before{content:'';position:absolute;top:-1px;left:-1px;right:-1px;bottom:-1px;border-radius:17px;background:linear-gradient(135deg,var(--accent-glow),transparent 40%,transparent 60%,var(--teal2-glow));opacity:0;transition:opacity .5s;z-index:-1}
+.holo-card:hover{border-color:var(--border-active2);transform:translateY(-4px);box-shadow:0 8px 40px rgba(0,230,118,0.1),0 0 80px rgba(0,230,118,0.05)}
+.holo-card:hover::before{opacity:1}
+.ai-card{background:linear-gradient(145deg,rgba(8,32,18,0.8),rgba(4,14,8,0.9));border:1px solid var(--border2);border-radius:20px;backdrop-filter:blur(24px);position:relative;overflow:hidden;transition:all .5s cubic-bezier(0.22,1,0.36,1)}
+.ai-card::after{content:'';position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at 30% 20%,var(--accent-glow) 0%,transparent 60%);opacity:0;transition:opacity .5s;pointer-events:none}
+.ai-card:hover{border-color:var(--accent);transform:translateY(-6px) scale(1.01);box-shadow:0 0 30px rgba(0,230,118,0.15),0 0 60px rgba(0,230,118,0.08),inset 0 1px 0 rgba(0,230,118,0.2)}
+.ai-card:hover::after{opacity:.15}
+.scan-line{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanDown 4s linear infinite;opacity:.4;pointer-events:none}
+@keyframes scanDown{0%{top:-2px;opacity:0}10%{opacity:.4}90%{opacity:.4}100%{top:100%;opacity:0}}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:statusPulse 2s ease-in-out infinite}
+@keyframes statusPulse{0%,100%{opacity:1;box-shadow:0 0 4px var(--accent)}50%{opacity:.5;box-shadow:0 0 12px var(--accent)}}
+.chart-wrap{position:relative;width:100%;height:280px}
+.chart-wrap canvas{width:100%!important;height:100%!important}
+#heatmapCanvas{border-radius:16px;width:100%;height:100%;cursor:crosshair}
+.glow-text{text-shadow:0 0 20px var(--accent-glow),0 0 60px rgba(0,230,118,0.15)}
+.metric-value{font-family:'Orbitron',monospace;font-weight:700;font-size:2rem;line-height:1;background:linear-gradient(135deg,var(--accent),var(--teal2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.progress-bar{height:6px;border-radius:3px;background:rgba(0,230,118,0.1);overflow:hidden;position:relative}
+.progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--teal2));position:relative;transition:width 2s cubic-bezier(0.22,1,0.36,1)}
+.progress-fill::after{content:'';position:absolute;right:0;top:-2px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.ai-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+@keyframes holoShimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+.holo-shimmer{background:linear-gradient(90deg,transparent 0%,rgba(0,230,118,0.06) 45%,rgba(0,191,165,0.08) 50%,rgba(0,230,118,0.06) 55%,transparent 100%);background-size:200% 100%;animation:holoShimmer 6s linear infinite}
+.risk-low{color:var(--accent)}.risk-medium{color:var(--amber)}.risk-high{color:var(--red-warn)}
+.back-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:10px;border:1px solid var(--border2);background:var(--bg-card);color:var(--text-secondary);font-size:.85rem;font-weight:500;cursor:pointer;transition:all .3s;backdrop-filter:blur(12px);font-family:'Exo 2',sans-serif;text-decoration:none}
+.back-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,230,118,0.06)}
+.nav-link-r{position:relative;color:var(--text-secondary);transition:color .3s;font-weight:500;font-size:.8rem;letter-spacing:.02em;text-decoration:none;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.nav-link-r::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:1.5px;background:var(--accent);transition:width .3s;box-shadow:0 0 8px var(--accent-glow)}
+.nav-link-r:hover{color:var(--accent)}.nav-link-r:hover::after{width:100%}.nav-link-r.active{color:var(--accent)}.nav-link-r.active::after{width:100%}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg-deep)}::-webkit-scrollbar-thumb{background:var(--text-muted);border-radius:3px}::-webkit-scrollbar-thumb:hover{background:var(--accent-dim)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(max-width:768px){.metric-value{font-size:1.5rem}.chart-wrap{height:220px}.nav{padding:0 16px}.nav-links{gap:12px}.nav-links a span{display:none}.nav-links a i{font-size:18px}}
+@media(hover:none){.cursor-dot,.cursor-ring,.cursor-glow{display:none!important}html,body,.slider,.run-btn,.nav-logout,.nav-links a,.back-btn,.nav-link-r{cursor:auto}}
+
+/* ── User Profile Pill (climate_action style) ── */
+.user-profile-pill{display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:30px;background:rgba(4,18,10,0.72);border:1px solid rgba(0,200,117,0.2);cursor:none;transition:background .2s,border-color .2s}
+.user-profile-pill:hover{background:rgba(0,200,117,0.08);border-color:rgba(0,200,117,0.42)}
+.profile-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--blue-accent));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#040e08;flex-shrink:0;box-shadow:0 0 12px var(--teal-glow);font-family:'Orbitron',monospace}
+.profile-name{font-size:12px;font-weight:600;color:var(--text);line-height:1.2;font-family:'Syne',sans-serif}
+.profile-level{font-size:10px;color:var(--teal);font-weight:500;font-family:'Rajdhani',sans-serif;letter-spacing:.4px}
+</style>
+</head>
+<body>
+
+<div class="cursor-dot" id="cursor-dot"></div>
+<div class="cursor-ring" id="cursor-ring"></div>
+<div class="cursor-glow" id="cursor-glow"></div>
+<div class="bg-radial"></div>
+<canvas id="waves-canvas"></canvas>
+<div class="scan-h"></div>
+<canvas id="particlesBg"></canvas>
+
+<!-- ══════════ PAGE 1 ══════════ -->
+<div id="page-input">
+  <nav class="nav" id="nav-input">
+    <a class="nav-logo" href="#">
+      <img class="logo-img" src="https://z-cdn-media.chatglm.cn/files/c07da3f7-d6fa-49eb-81b7-715271aaeb7e.jpeg?auth_key=1878486868-0b8c44aba6e5498da881e54ce768e1a8-0-16b2fa3a5fe87d074a1530094e80c5af" alt="GaiaTwin Logo">
+      <span class="nav-logo-name">Gaia<span>Twin</span></span>
+    </a>
+    <ul class="nav-links">
+      <li>
+        <a href="{{ url_for('dashboard') }}">
+         <i class="ti ti-dashboard"></i><span>Dashboard</span>
+        </a>
+      </li>
+
+      <li>
+        <a href="{{ url_for('missions') }}">
+         <i class="ti ti-target"></i><span>Mission</span>
+        </a>
+      </li>
+    </ul>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="/userinfo" class="user-profile-pill" style="text-decoration:none;color:inherit;">
+        <div class="profile-avatar">AM</div>
+        <div>
+          <div class="profile-name">Arjun Mehta</div>
+          <div class="profile-level">Environmental Analyst</div>
+        </div>
+      </a>
+      <a href="/logout" class="nav-link-r">
+          <i class="fas fa-sign-out-alt"></i>Logout
+      </a>
+    </div>
+  </nav>
+
+  <h1 class="head-title">What If <span class="accent-green">Simulation</span> <span class="accent-blue">Engine</span></h1>
+  <p class="head-sub">ADJUST PARAMETERS TO MODEL ENVIRONMENTAL SCENARIOS</p>
+  <div class="divider"></div>
+
+  <div class="controls">
+    <div class="ctrl c-aqi" data-key="aqi"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-wind"></i></div><span class="lbl">Air Quality Index</span></div><span class="badge" id="val-aqi">30</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="500" value="30" id="slider-aqi"><div class="range-lbl"><span>0 — Good</span><span>500 — Hazardous</span></div></div></div>
+    <div class="ctrl c-rain" data-key="rain"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-cloud-rain"></i></div><span class="lbl">Rainfall Intensity</span></div><span class="badge" id="val-rain">15 mm</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="200" value="15" id="slider-rain"><div class="range-lbl"><span>0 mm — Dry</span><span>200 mm — Extreme</span></div></div></div>
+    <div class="ctrl c-temp" data-key="temp"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-temperature"></i></div><span class="lbl">Temperature Anomaly</span></div><span class="badge" id="val-temp">+1.8 C</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="100" value="59" id="slider-temp"><div class="range-lbl"><span>-2.0 C — Cooling</span><span>+3.0 C — Extreme Heat</span></div></div></div>
+    <div class="ctrl c-flood" data-key="flood"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-waves"></i></div><span class="lbl">Flood Risk Level</span></div><span class="badge" id="val-flood">32%</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="100" value="32" id="slider-flood"><div class="range-lbl"><span>0% — None</span><span>100% — Critical</span></div></div></div>
+    <div class="ctrl c-traffic" data-key="traffic"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-traffic-cone"></i></div><span class="lbl">Traffic Congestion</span></div><span class="badge" id="val-traffic">65%</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="100" value="65" id="slider-traffic"><div class="range-lbl"><span>0% — Free Flow</span><span>100% — Gridlock</span></div></div></div>
+    <div class="ctrl c-tree" data-key="tree"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-tree"></i></div><span class="lbl">Tree Cover Density</span></div><span class="badge" id="val-tree">40%</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="100" value="40" id="slider-tree"><div class="range-lbl"><span>0% — Barren</span><span>100% — Dense Forest</span></div></div></div>
+    <div class="ctrl c-ind" data-key="ind"><span class="c-br tl"></span><span class="c-br tr"></span><span class="c-br bl"></span><span class="c-br br"></span><div class="ctrl-hdr"><div class="ctrl-left"><div class="ico"><i class="ti ti-building-factory"></i></div><span class="lbl">Industrial Activity</span></div><span class="badge" id="val-ind">36%</span></div><div class="slider-wrap"><input type="range" class="slider" min="0" max="100" value="36" id="slider-ind"><div class="range-lbl"><span>0% — Shutdown</span><span>100% — Maximum</span></div></div></div>
+  </div>
+
+  <div class="run-wrap">
+    <div class="run-ring"></div>
+    <button class="run-btn" id="run-btn"><span class="btn-inner"><span class="btn-rocket"><i class="ti ti-rocket"></i></span> Run Simulation</span></button>
+    <div class="run-progress" id="run-progress"><div class="run-progress-fill" id="run-progress-fill"></div></div>
+  </div>
+  <p class="footer-lbl">GAIA TWIN — POWERED BY NEURAL ENVIRONMENTAL MODELING</p>
+</div>
+
+<!-- ══════════ PAGE 2 ══════════ -->
+<div id="page-results">
+  <div style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;">
+    <div style="position:absolute;top:-20%;left:-10%;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(0,230,118,0.04) 0%,transparent 70%);filter:blur(60px);"></div>
+    <div style="position:absolute;bottom:-15%;right:-5%;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(0,191,165,0.04) 0%,transparent 70%);filter:blur(50px);"></div>
+    <div style="position:absolute;top:40%;left:50%;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(0,230,118,0.02) 0%,transparent 70%);filter:blur(80px);transform:translate(-50%,-50%);"></div>
+  </div>
+
+  <div class="page-enter" style="position:relative;z-index:1;" id="results-inner">
+
+    <!-- ★ Results Nav — Dashboard, Mission, User Info ★ -->
+    <nav class="fixed top-0 left-0 right-0 z-50" style="background:rgba(4,14,8,0.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--border2);">
+      <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <img class="logo-img-nav" src="https://z-cdn-media.chatglm.cn/files/c07da3f7-d6fa-49eb-81b7-715271aaeb7e.jpeg?auth_key=1878486868-0b8c44aba6e5498da881e54ce768e1a8-0-16b2fa3a5fe87d074a1530094e80c5af" alt="GaiaTwin Logo">
+          <span style="font-family:'Orbitron',monospace;font-weight:700;font-size:1.05rem;color:var(--text-primary);letter-spacing:0.05em;">GaiaTwin</span>
+        </div>
+        <div class="hidden md:flex items-center gap-6">
+          <a href="{{ url_for('dashboard') }}" class="nav-link-r active">
+              <i class="fas fa-th-large"></i>Dashboard
+          </a>
+
+          <a href="{{ url_for('missions') }}" class="nav-link-r">
+              <i class="fas fa-bullseye"></i>Mission
+          </a>
+        </div>
+        <div class="flex items-center gap-4">
+          <a href="/userinfo" class="user-profile-pill" style="text-decoration:none;color:inherit;">
+            <div class="profile-avatar">AM</div>
+            <div>
+              <div class="profile-name">Arjun Mehta</div>
+              <div class="profile-level">Level 12 · EcoHero</div>
+            </div>
+          </a>
+          <div class="ai-badge"><div class="status-dot"></div>AI Live</div>
+          <button class="back-btn" id="back-btn"><i class="fas fa-arrow-left text-xs"></i> Back</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 pt-28 pb-12">
+
+      <header class="mb-10 stagger">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div>
+            <h1 style="font-family:'Orbitron',monospace;font-weight:800;font-size:clamp(1.8rem,4vw,2.6rem);color:var(--text-primary);letter-spacing:0.02em;line-height:1.15;" class="glow-text">AI Simulation Results</h1>
+            <p class="mt-3" style="color:var(--text-secondary);font-size:1rem;font-weight:300;max-width:520px;line-height:1.7;">Climate model processed across 365 forecast days with 94.7% confidence interval. Data sourced from 2,847 sensor nodes.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="holo-card px-4 py-3 text-center"><div style="color:var(--text-muted);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">Confidence</div><div class="metric-value" style="font-size:1.3rem;">94.7%</div></div>
+            <div class="holo-card px-4 py-3 text-center"><div style="color:var(--text-muted);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">Data Points</div><div class="metric-value" style="font-size:1.3rem;">2.8K</div></div>
+            <div class="holo-card px-4 py-3 text-center"><div style="color:var(--text-muted);font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">Model v</div><div class="metric-value" style="font-size:1.3rem;">3.2</div></div>
+          </div>
+        </div>
+      </header>
+
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 stagger">
+        <div class="holo-card p-6"><div class="scan-line"></div><div class="flex items-center justify-between mb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,230,118,0.1);border:1px solid rgba(0,230,118,0.15);"><i class="fas fa-wind" style="color:var(--accent);font-size:0.9rem;"></i></div><div><h3 style="font-family:'Orbitron',monospace;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;">Future AQI Prediction</h3><p style="color:var(--text-muted);font-size:0.7rem;margin-top:2px;">Air Quality Index — 12 Month Forecast</p></div></div><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Current</div><div style="font-family:'Orbitron',monospace;font-weight:700;color:var(--amber);font-size:1.1rem;">87</div></div></div><div class="chart-wrap"><canvas id="aqiChart"></canvas></div></div>
+        <div class="holo-card p-6"><div class="scan-line" style="animation-delay:0.8s;"></div><div class="flex items-center justify-between mb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(255,171,0,0.1);border:1px solid rgba(255,171,0,0.15);"><i class="fas fa-temperature-high" style="color:var(--amber);font-size:0.9rem;"></i></div><div><h3 style="font-family:'Orbitron',monospace;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;">Temperature Trend</h3><p style="color:var(--text-muted);font-size:0.7rem;margin-top:2px;">Surface Temperature Anomaly — Projected</p></div></div><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Anomaly</div><div style="font-family:'Orbitron',monospace;font-weight:700;color:var(--red-warn);font-size:1.1rem;">+2.4°C</div></div></div><div class="chart-wrap"><canvas id="tempChart"></canvas></div></div>
+        <div class="holo-card p-6"><div class="scan-line" style="animation-delay:1.6s;"></div><div class="flex items-center justify-between mb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(0,191,165,0.1);border:1px solid rgba(0,191,165,0.15);"><i class="fas fa-water" style="color:var(--teal2);font-size:0.9rem;"></i></div><div><h3 style="font-family:'Orbitron',monospace;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;">Flood Risk Prediction</h3><p style="color:var(--text-muted);font-size:0.7rem;margin-top:2px;">Hydrological Model — Severity Index</p></div></div><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Risk</div><div style="font-family:'Orbitron',monospace;font-weight:700;color:var(--amber);font-size:1.1rem;">Medium</div></div></div><div class="chart-wrap"><canvas id="floodChart"></canvas></div></div>
+        <div class="holo-card p-6"><div class="scan-line" style="animation-delay:2.4s;"></div><div class="flex items-center justify-between mb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(100,181,246,0.1);border:1px solid rgba(100,181,246,0.15);"><i class="fas fa-cloud-rain" style="color:#64b5f6;font-size:0.9rem;"></i></div><div><h3 style="font-family:'Orbitron',monospace;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;">Rainfall Impact</h3><p style="color:var(--text-muted);font-size:0.7rem;margin-top:2px;">Precipitation Volume vs Soil Saturation</p></div></div><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Peak</div><div style="font-family:'Orbitron',monospace;font-weight:700;color:#64b5f6;font-size:1.1rem;">340mm</div></div></div><div class="chart-wrap"><canvas id="rainfallChart"></canvas></div></div>
+        <div class="holo-card p-6 lg:col-span-2"><div class="scan-line" style="animation-delay:3.2s;"></div><div class="flex items-center justify-between mb-5"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,rgba(0,230,118,0.1),rgba(0,191,165,0.1));border:1px solid rgba(0,230,118,0.15);"><i class="fas fa-leaf" style="color:var(--accent);font-size:0.9rem;"></i></div><div><h3 style="font-family:'Orbitron',monospace;font-weight:600;font-size:0.85rem;letter-spacing:0.05em;">Environmental Health Score</h3><p style="color:var(--text-muted);font-size:0.7rem;margin-top:2px;">Composite Index — Air, Water, Soil, Biodiversity</p></div></div><div class="flex items-center gap-6"><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Score</div><div class="metric-value" style="font-size:1.4rem;">72.4</div></div><div class="text-right"><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.1em;">Trend</div><div style="font-family:'Orbitron',monospace;font-weight:600;color:var(--red-warn);font-size:0.9rem;"><i class="fas fa-arrow-down text-xs"></i> -3.2</div></div></div></div><div class="chart-wrap" style="height:220px;"><canvas id="healthChart"></canvas></div></div>
+      </section>
+
+      <section class="mb-8 stagger">
+        <div class="flex items-center gap-3 mb-6"><div class="ai-badge"><i class="fas fa-brain text-xs"></i> AI Analysis</div><h2 style="font-family:'Orbitron',monospace;font-weight:700;font-size:1.15rem;letter-spacing:0.03em;">Predictive Intelligence</h2></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div class="ai-card p-6"><div class="scan-line"></div><div class="flex items-center gap-2 mb-5"><i class="fas fa-shield-alt" style="color:var(--accent);font-size:0.8rem;"></i><span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;color:var(--text-secondary);">Predicted Safety Level</span></div><div class="flex items-end gap-3 mb-4"><div class="metric-value risk-medium" style="font-size:2.5rem;" id="safetyValue">0</div><span style="color:var(--text-muted);font-size:0.75rem;margin-bottom:6px;">/ 100</span></div><div class="progress-bar mb-3"><div class="progress-fill" id="safetyBar" style="width:0%;background:linear-gradient(90deg,var(--accent),var(--amber));"></div></div><p style="color:var(--text-muted);font-size:0.75rem;line-height:1.6;">Moderate safety outlook. Air quality degradation expected during Q3 monsoon season.</p><div class="mt-4 flex items-center gap-2"><div class="w-2 h-2 rounded-full" style="background:var(--amber);"></div><span style="font-size:0.7rem;color:var(--amber);font-weight:500;">Moderate Risk</span></div></div>
+          <div class="ai-card p-6"><div class="scan-line" style="animation-delay:1s;"></div><div class="flex items-center gap-2 mb-5"><i class="fas fa-exclamation-triangle" style="color:var(--red-warn);font-size:0.8rem;"></i><span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;color:var(--text-secondary);">AI Risk Analysis</span></div><div class="space-y-3 mb-4"><div class="flex items-center justify-between"><span style="font-size:0.8rem;color:var(--text-secondary);">Heat Stress</span><span style="font-family:'Orbitron',monospace;font-size:0.8rem;font-weight:600;color:var(--red-warn);">78%</span></div><div class="progress-bar"><div class="progress-fill risk-fill" data-width="78" style="width:0%;background:linear-gradient(90deg,var(--amber),var(--red-warn));"></div></div><div class="flex items-center justify-between"><span style="font-size:0.8rem;color:var(--text-secondary);">Flooding</span><span style="font-family:'Orbitron',monospace;font-size:0.8rem;font-weight:600;color:var(--amber);">54%</span></div><div class="progress-bar"><div class="progress-fill risk-fill" data-width="54" style="width:0%;background:linear-gradient(90deg,var(--accent),var(--amber));"></div></div><div class="flex items-center justify-between"><span style="font-size:0.8rem;color:var(--text-secondary);">Drought</span><span style="font-family:'Orbitron',monospace;font-size:0.8rem;font-weight:600;color:var(--accent);">31%</span></div><div class="progress-bar"><div class="progress-fill risk-fill" data-width="31" style="width:0%;"></div></div></div><div class="mt-2 flex items-center gap-2"><div class="w-2 h-2 rounded-full" style="background:var(--red-warn);"></div><span style="font-size:0.7rem;color:var(--red-warn);font-weight:500;">Elevated — Heat Stress Dominant</span></div></div>
+          <div class="ai-card p-6"><div class="scan-line" style="animation-delay:2s;"></div><div class="flex items-center gap-2 mb-5"><i class="fas fa-users" style="color:var(--teal2);font-size:0.8rem;"></i><span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;color:var(--text-secondary);">Citizen Impact</span></div><div class="grid grid-cols-2 gap-4 mb-4"><div class="text-center p-3 rounded-xl" style="background:rgba(0,230,118,0.05);border:1px solid rgba(0,230,118,0.08);"><div style="font-family:'Orbitron',monospace;font-weight:700;font-size:1.3rem;color:var(--accent);" id="popValue">0</div><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;margin-top:4px;">Affected (K)</div></div><div class="text-center p-3 rounded-xl" style="background:rgba(255,171,0,0.05);border:1px solid rgba(255,171,0,0.08);"><div style="font-family:'Orbitron',monospace;font-weight:700;font-size:1.3rem;color:var(--amber);" id="vulnValue">0</div><div style="color:var(--text-muted);font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;margin-top:4px;">Vulnerable %</div></div></div><div class="space-y-2"><div class="flex items-center gap-2"><i class="fas fa-lungs text-xs" style="color:var(--text-muted);"></i><span style="font-size:0.75rem;color:var(--text-secondary);">Respiratory issues: +12% projected</span></div><div class="flex items-center gap-2"><i class="fas fa-heartbeat text-xs" style="color:var(--text-muted);"></i><span style="font-size:0.75rem;color:var(--text-secondary);">Heat-related ER visits: +28%</span></div><div class="flex items-center gap-2"><i class="fas fa-house-damage text-xs" style="color:var(--text-muted);"></i><span style="font-size:0.75rem;color:var(--text-secondary);">Infrastructure stress: High</span></div></div></div>
+          <div class="ai-card p-6"><div class="scan-line" style="animation-delay:3s;"></div><div class="flex items-center gap-2 mb-5"><i class="fas fa-clipboard-check" style="color:var(--accent);font-size:0.8rem;"></i><span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;color:var(--text-secondary);">Recommended Actions</span></div><div class="space-y-3" id="actionsList"><div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:rgba(0,230,118,0.04);border:1px solid rgba(0,230,118,0.06);transition:all 0.3s;cursor:pointer;" onmouseenter="this.style.borderColor='rgba(0,230,118,0.2)';this.style.background='rgba(0,230,118,0.08)'" onmouseleave="this.style.borderColor='rgba(0,230,118,0.06)';this.style.background='rgba(0,230,118,0.04)'"><div class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(0,230,118,0.15);"><i class="fas fa-check text-xs" style="color:var(--accent);"></i></div><div><div style="font-size:0.78rem;font-weight:600;color:var(--text-primary);">Deploy green corridors</div><div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Priority: Critical — Impact: -18% AQI</div></div></div><div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:rgba(0,191,165,0.04);border:1px solid rgba(0,191,165,0.06);transition:all 0.3s;cursor:pointer;" onmouseenter="this.style.borderColor='rgba(0,191,165,0.2)';this.style.background='rgba(0,191,165,0.08)'" onmouseleave="this.style.borderColor='rgba(0,191,165,0.06)';this.style.background='rgba(0,191,165,0.04)'"><div class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(0,191,165,0.15);"><i class="fas fa-check text-xs" style="color:var(--teal2);"></i></div><div><div style="font-size:0.78rem;font-weight:600;color:var(--text-primary);">Expand drainage capacity</div><div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Priority: High — Flood mitigation</div></div></div><div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:rgba(255,171,0,0.04);border:1px solid rgba(255,171,0,0.06);transition:all 0.3s;cursor:pointer;" onmouseenter="this.style.borderColor='rgba(255,171,0,0.2)';this.style.background='rgba(255,171,0,0.08)'" onmouseleave="this.style.borderColor='rgba(255,171,0,0.06)';this.style.background='rgba(255,171,0,0.04)'"><div class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(255,171,0,0.15);"><i class="fas fa-check text-xs" style="color:var(--amber);"></i></div><div><div style="font-size:0.78rem;font-weight:600;color:var(--text-primary);">Activate heat alert system</div><div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Priority: Medium — Public safety</div></div></div><div class="flex items-start gap-3 p-2.5 rounded-lg" style="background:rgba(100,181,246,0.04);border:1px solid rgba(100,181,246,0.06);transition:all 0.3s;cursor:pointer;" onmouseenter="this.style.borderColor='rgba(100,181,246,0.2)';this.style.background='rgba(100,181,246,0.08)'" onmouseleave="this.style.borderColor='rgba(100,181,246,0.06)';this.style.background='rgba(100,181,246,0.04)'"><div class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(100,181,246,0.15);"><i class="fas fa-check text-xs" style="color:#64b5f6;"></i></div><div><div style="font-size:0.78rem;font-weight:600;color:var(--text-primary);">Install AQI monitoring towers</div><div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">Priority: Medium — Data accuracy</div></div></div></div></div>
+        </div>
+      </section>
+
+      <section class="mb-8 stagger">
+        <div class="flex items-center gap-3 mb-6"><div class="ai-badge"><i class="fas fa-map-marked-alt text-xs"></i> Spatial Analysis</div><h2 style="font-family:'Orbitron',monospace;font-weight:700;font-size:1.15rem;letter-spacing:0.03em;">Digital Twin Pulse Nodes</h2></div>
+        <div class="holo-card p-6"><div class="scan-line" style="animation-delay:0.5s;"></div><div class="flex flex-col lg:flex-row gap-6"><div class="flex-1" style="min-height:340px;position:relative;"><canvas id="heatmapCanvas"></canvas></div><div class="lg:w-64 flex flex-col gap-4"><div class="p-4 rounded-xl" style="background:rgba(0,230,118,0.04);border:1px solid var(--border2);"><div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);font-weight:600;margin-bottom:8px;">Node Status Legend</div><div class="space-y-2"><div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background:var(--accent);box-shadow:0 0 6px var(--accent-glow);"></div><span style="font-size:0.75rem;color:var(--text-secondary);">Safe (0-30)</span></div><div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background:var(--teal2);box-shadow:0 0 6px var(--teal2-glow);"></div><span style="font-size:0.75rem;color:var(--text-secondary);">Moderate (31-55)</span></div><div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background:var(--amber);box-shadow:0 0 6px rgba(255,171,0,0.4);"></div><span style="font-size:0.75rem;color:var(--text-secondary);">High (56-75)</span></div><div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full" style="background:var(--red-warn);box-shadow:0 0 6px rgba(255,82,82,0.4);"></div><span style="font-size:0.75rem;color:var(--text-secondary);">Critical (76-100)</span></div></div></div><div class="p-4 rounded-xl" style="background:rgba(0,230,118,0.04);border:1px solid var(--border2);"><div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);font-weight:600;margin-bottom:8px;">Zone Breakdown</div><div class="space-y-3"><div><div class="flex justify-between mb-1"><span style="font-size:0.75rem;color:var(--text-secondary);">Zone A — North</span><span style="font-size:0.7rem;color:var(--red-warn);font-weight:600;">82</span></div><div class="progress-bar"><div class="progress-fill zone-fill" data-width="82" style="width:0%;background:linear-gradient(90deg,var(--amber),var(--red-warn));"></div></div></div><div><div class="flex justify-between mb-1"><span style="font-size:0.75rem;color:var(--text-secondary);">Zone B — Central</span><span style="font-size:0.7rem;color:var(--amber);font-weight:600;">61</span></div><div class="progress-bar"><div class="progress-fill zone-fill" data-width="61" style="width:0%;background:linear-gradient(90deg,var(--teal2),var(--amber));"></div></div></div><div><div class="flex justify-between mb-1"><span style="font-size:0.75rem;color:var(--text-secondary);">Zone C — South</span><span style="font-size:0.7rem;color:var(--accent);font-weight:600;">28</span></div><div class="progress-bar"><div class="progress-fill zone-fill" data-width="28" style="width:0%;"></div></div></div><div><div class="flex justify-between mb-1"><span style="font-size:0.75rem;color:var(--text-secondary);">Zone D — East</span><span style="font-size:0.7rem;color:var(--teal2);font-weight:600;">47</span></div><div class="progress-bar"><div class="progress-fill zone-fill" data-width="47" style="width:0%;background:linear-gradient(90deg,var(--accent),var(--teal2));"></div></div></div></div></div><div class="p-4 rounded-xl holo-shimmer" style="border:1px solid var(--border2);"><div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-muted);font-weight:600;margin-bottom:6px;">AI Insight</div><p style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;">Zone A shows 340% increase in composite risk due to industrial emissions converging with monsoon flood patterns.</p></div></div></div></div>
+      </section>
+
+    </main>
+
+    <footer style="border-top:1px solid var(--border2);background:rgba(4,14,8,0.9);backdrop-filter:blur(20px);" class="relative z-10">
+      <div class="max-w-7xl mx-auto px-6 py-12 text-center">
+        <div class="flex items-center justify-center gap-3 mb-5">
+          <img class="logo-img-footer" src="https://z-cdn-media.chatglm.cn/files/c07da3f7-d6fa-49eb-81b7-715271aaeb7e.jpeg?auth_key=1878486868-0b8c44aba6e5498da881e54ce768e1a8-0-16b2fa3a5fe87d074a1530094e80c5af" alt="GaiaTwin Logo">
+          <span style="font-family:'Orbitron',monospace;font-weight:800;font-size:1.3rem;color:var(--text-primary);letter-spacing:0.06em;">GaiaTwin</span>
+        </div>
+        <p style="font-family:'Orbitron',monospace;font-weight:500;font-size:1rem;color:var(--accent);letter-spacing:0.15em;margin-bottom:12px;" class="glow-text">Predict. Simulate. Protect.</p>
+        <p style="color:var(--text-muted);font-size:0.78rem;max-width:400px;margin:0 auto;line-height:1.7;">AI-powered climate intelligence platform for urban resilience planning and environmental protection.</p>
+        <div class="flex items-center justify-center gap-6 mt-6">
+          <a href="#" style="color:var(--text-muted);font-size:0.75rem;transition:color 0.3s;" onmouseenter="this.style.color='var(--accent)'" onmouseleave="this.style.color='var(--text-muted)'">Privacy</a>
+          <a href="#" style="color:var(--text-muted);font-size:0.75rem;transition:color 0.3s;" onmouseenter="this.style.color='var(--accent)'" onmouseleave="this.style.color='var(--text-muted)'">Documentation</a>
+          <a href="#" style="color:var(--text-muted);font-size:0.75rem;transition:color 0.3s;" onmouseenter="this.style.color='var(--accent)'" onmouseleave="this.style.color='var(--text-muted)'">API</a>
+          <a href="#" style="color:var(--text-muted);font-size:0.75rem;transition:color 0.3s;" onmouseenter="this.style.color='var(--accent)'" onmouseleave="this.style.color='var(--text-muted)'">Contact</a>
+        </div>
+        <div style="margin-top:20px;color:var(--text-muted);font-size:0.65rem;opacity:0.5;">&copy; 2026 GaiaTwin. All rights reserved.</div>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<script>
+const dot=document.getElementById('cursor-dot'),ring=document.getElementById('cursor-ring'),glow=document.getElementById('cursor-glow');let mx=0,my=0,rx=0,ry=0;document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;dot.style.left=mx+'px';dot.style.top=my+'px';glow.style.left=mx+'px';glow.style.top=my+'px'});(function f(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(f)})();function bindCursorExpand(){document.querySelectorAll('a,button,.slider,.ctrl,.holo-card,.ai-card,.back-btn,.nav-link-r').forEach(el=>{el.addEventListener('mouseenter',()=>{dot.classList.add('expanded');ring.classList.add('expanded')});el.addEventListener('mouseleave',()=>{dot.classList.remove('expanded');ring.classList.remove('expanded')})})}bindCursorExpand();
+
+const wc=document.getElementById('waves-canvas'),wctx=wc.getContext('2d');function resizeW(){wc.width=window.innerWidth;wc.height=window.innerHeight}resizeW();window.addEventListener('resize',resizeW);let wt=0;function drawW(){wctx.clearRect(0,0,wc.width,wc.height);for(let w=0;w<3;w++){wctx.beginPath();const a=18+w*12,f=.003+w*.001,s=.4+w*.15,yO=wc.height*.55+w*60;for(let x=0;x<=wc.width;x+=2){const y=yO+Math.sin(x*f+wt*s)*a+Math.sin(x*f*1.8+wt*s*.7)*a*.4;x===0?wctx.moveTo(x,y):wctx.lineTo(x,y)}wctx.strokeStyle=`rgba(0,200,117,${.04+w*.02})`;wctx.lineWidth=1;wctx.stroke()}wt+=.02;requestAnimationFrame(drawW)}drawW();
+
+const simData={aqi:30,rain:15,temp:59,flood:32,traffic:65,tree:40,ind:36};const sCfg={aqi:{el:'slider-aqi',val:'val-aqi',fmt:v=>v,unit:''},rain:{el:'slider-rain',val:'val-rain',fmt:v=>v,unit:' mm'},temp:{el:'slider-temp',val:'val-temp',fmt:v=>{const t=-2+(v/100)*5;return(t>=0?'+':'')+t.toFixed(1)},unit:' C'},flood:{el:'slider-flood',val:'val-flood',fmt:v=>v,unit:'%'},traffic:{el:'slider-traffic',val:'val-traffic',fmt:v=>v,unit:'%'},tree:{el:'slider-tree',val:'val-tree',fmt:v=>v,unit:'%'},ind:{el:'slider-ind',val:'val-ind',fmt:v=>v,unit:'%'}};Object.keys(sCfg).forEach(k=>{const c=sCfg[k],s=document.getElementById(c.el),v=document.getElementById(c.val);function u(){const n=parseInt(s.value);simData[k]=n;const p=((n-+s.min)/(+s.max-+s.min))*100;s.style.setProperty('--p',p+'%');v.textContent=c.fmt(n)+c.unit}s.addEventListener('input',u);u()});
+
+const runBtn=document.getElementById('run-btn'),progBar=document.getElementById('run-progress'),progFill=document.getElementById('run-progress-fill'),pgIn=document.getElementById('page-input'),pgRes=document.getElementById('page-results'),navIn=document.getElementById('nav-input'),pBg=document.getElementById('particlesBg');let isRun=false;runBtn.addEventListener('click',()=>{if(isRun)return;isRun=true;runBtn.classList.add('running');runBtn.querySelector('.btn-inner').innerHTML='<span class="btn-rocket"><i class="ti ti-loader-2" style="animation:spin 1s linear infinite;display:inline-block"></i></span> Processing...';progBar.classList.add('visible');let p=0;const iv=setInterval(()=>{p+=Math.random()*8+2;if(p>=100){p=100;clearInterval(iv);setTimeout(goToResults,400)}progFill.style.width=p+'%'},120)});const ss=document.createElement('style');ss.textContent='@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}';document.head.appendChild(ss);
+function goToResults(){pgIn.classList.add('hiding');navIn.style.display='none';setTimeout(()=>{pgIn.style.display='none';pBg.style.display='block';pgRes.style.display='block';pgRes.classList.add('showing');window.scrollTo({top:0,behavior:'instant'});initParticles();initResults();bindCursorExpand()},500)}
+document.getElementById('back-btn').addEventListener('click',goBack);function goBack(){['aqiChart','tempChart','floodChart','rainfallChart','healthChart'].forEach(id=>{const c=Chart.getChart(id);if(c)c.destroy()});if(window._hmRAF){cancelAnimationFrame(window._hmRAF);window._hmRAF=null}pgRes.style.display='none';pgRes.classList.remove('showing');pBg.style.display='none';pgIn.style.display='block';void pgIn.offsetWidth;pgIn.classList.remove('hiding');navIn.style.display='flex';isRun=false;runBtn.classList.remove('running');runBtn.querySelector('.btn-inner').innerHTML='<span class="btn-rocket"><i class="ti ti-rocket"></i></span> Run Simulation';progFill.style.width='0%';progBar.classList.remove('visible');window.scrollTo({top:0,behavior:'smooth'})}
+
+let pRun=false;function initParticles(){if(pRun)return;pRun=true;const c=pBg,ctx=c.getContext('2d');function rs(){c.width=window.innerWidth;c.height=window.innerHeight}rs();window.addEventListener('resize',rs);const pts=[];for(let i=0;i<80;i++)pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3-.15,r:Math.random()*2+.5,alpha:Math.random()*.4+.1,pulse:Math.random()*Math.PI*2});function dr(){if(pBg.style.display==='none'){pRun=false;return}ctx.clearRect(0,0,c.width,c.height);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.pulse+=.02;if(p.x<-10)p.x=c.width+10;if(p.x>c.width+10)p.x=-10;if(p.y<-10)p.y=c.height+10;if(p.y>c.height+10)p.y=-10;const a=p.alpha*(.6+.4*Math.sin(p.pulse)),r=Math.max(.5,p.r*(.8+.2*Math.sin(p.pulse)));const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*4);g.addColorStop(0,'rgba(0,230,117,'+(a*.6)+')');g.addColorStop(.5,'rgba(0,230,117,'+(a*.15)+')');g.addColorStop(1,'rgba(0,230,117,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r*4,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(0,230,117,'+a+')';ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill()});for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<120){ctx.strokeStyle='rgba(0,230,117,'+((1-d/120)*.06)+')';ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.stroke()}}requestAnimationFrame(dr)}dr()}
+
+function initResults(){
+Chart.defaults.color='#4a7c5a';Chart.defaults.font.family="'Exo 2', sans-serif";Chart.defaults.font.size=11;Chart.defaults.plugins.legend.labels.usePointStyle=true;Chart.defaults.plugins.legend.labels.pointStyleWidth=8;Chart.defaults.plugins.legend.labels.padding=16;Chart.defaults.plugins.tooltip.backgroundColor='rgba(4,14,8,0.95)';Chart.defaults.plugins.tooltip.borderColor='rgba(0,230,118,0.2)';Chart.defaults.plugins.tooltip.borderWidth=1;Chart.defaults.plugins.tooltip.cornerRadius=10;Chart.defaults.plugins.tooltip.padding=12;Chart.defaults.plugins.tooltip.titleFont={family:"'Orbitron', monospace",size:11,weight:600};Chart.defaults.plugins.tooltip.bodyFont={family:"'Exo 2', sans-serif",size:12};Chart.defaults.scale.grid={color:'rgba(0,230,118,0.05)',drawBorder:false};
+function mkG(ctx,c1,c2){const g=ctx.createLinearGradient(0,0,0,280);g.addColorStop(0,c1);g.addColorStop(1,c2);return g}
+const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+new Chart(document.getElementById('aqiChart').getContext('2d'),{type:'line',data:{labels:mo,datasets:[{label:'Predicted AQI',data:[87,92,105,118,134,142,158,165,148,122,98,88],borderColor:'#00e676',backgroundColor:mkG(document.getElementById('aqiChart').getContext('2d'),'rgba(0,230,118,0.15)','rgba(0,230,118,0)'),borderWidth:2.5,fill:true,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#00e676',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3},{label:'Confidence Upper',data:[95,102,118,132,150,160,178,186,168,140,114,100],borderColor:'rgba(0,230,118,0.15)',borderWidth:1,borderDash:[4,4],fill:false,tension:.4,pointRadius:0,pointHoverRadius:0},{label:'Confidence Lower',data:[79,82,92,104,118,124,138,144,128,104,82,76],borderColor:'rgba(0,230,118,0.15)',borderWidth:1,borderDash:[4,4],fill:false,tension:.4,pointRadius:0,pointHoverRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:2000,easing:'easeInOutQuart'},interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top',align:'end',labels:{filter:function(i){return i.datasetIndex===0}}}},scales:{x:{grid:{display:false}},y:{beginAtZero:false,min:50,ticks:{stepSize:30}}}}});
+
+new Chart(document.getElementById('tempChart').getContext('2d'),{type:'line',data:{labels:mo,datasets:[{label:'Temperature Anomaly (°C)',data:[1.8,1.9,2.1,2.3,2.5,2.8,3.1,3.2,2.9,2.5,2.1,1.9],borderColor:'#ffab00',backgroundColor:mkG(document.getElementById('tempChart').getContext('2d'),'rgba(255,171,0,0.15)','rgba(255,171,0,0)'),borderWidth:2.5,fill:true,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#ffab00',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3},{label:'Historical Average',data:[1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.8,1.7,1.5,1.3,1.2],borderColor:'rgba(255,171,0,0.25)',borderWidth:1.5,borderDash:[6,4],fill:false,tension:.4,pointRadius:0,pointHoverRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:2200,easing:'easeInOutQuart'},interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top',align:'end'}},scales:{x:{grid:{display:false}},y:{beginAtZero:false,min:0.5,ticks:{callback:v=>v+'°C',stepSize:0.5}}}}});
+
+new Chart(document.getElementById('floodChart').getContext('2d'),{type:'line',data:{labels:mo,datasets:[{label:'Flood Severity Index',data:[20,22,30,42,55,68,82,78,60,40,25,18],borderColor:'#00bfa5',backgroundColor:mkG(document.getElementById('floodChart').getContext('2d'),'rgba(0,191,165,0.18)','rgba(0,191,165,0)'),borderWidth:2.5,fill:true,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#00bfa5',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3},{label:'Threshold',data:[50,50,50,50,50,50,50,50,50,50,50,50],borderColor:'rgba(255,82,82,0.4)',borderWidth:1,borderDash:[8,4],fill:false,tension:0,pointRadius:0,pointHoverRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:2400,easing:'easeInOutQuart'},interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top',align:'end'}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,max:100,ticks:{stepSize:25}}}}});
+
+new Chart(document.getElementById('rainfallChart').getContext('2d'),{type:'line',data:{labels:mo,datasets:[{label:'Precipitation (mm)',data:[45,52,78,120,180,260,340,310,220,140,70,48],borderColor:'#64b5f6',backgroundColor:mkG(document.getElementById('rainfallChart').getContext('2d'),'rgba(100,181,246,0.15)','rgba(100,181,246,0)'),borderWidth:2.5,fill:true,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#64b5f6',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3},{label:'Soil Saturation (%)',data:[30,35,45,58,70,82,92,88,75,55,38,32],borderColor:'#ce93d8',borderWidth:2,fill:false,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#ce93d8',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:2600,easing:'easeInOutQuart'},interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top',align:'end'}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{stepSize:100}}}}});
+
+new Chart(document.getElementById('healthChart').getContext('2d'),{type:'line',data:{labels:mo,datasets:[{label:'Air Quality',data:[78,76,72,68,62,58,52,50,56,64,72,76],borderColor:'#00e676',borderWidth:2,fill:false,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#00e676'},{label:'Water Quality',data:[82,80,76,70,64,58,54,52,58,66,74,80],borderColor:'#00bfa5',borderWidth:2,fill:false,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#00bfa5'},{label:'Soil Health',data:[75,74,72,70,68,65,62,60,64,68,72,74],borderColor:'#ffab00',borderWidth:2,fill:false,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#ffab00'},{label:'Biodiversity',data:[70,68,65,60,56,52,48,46,50,58,64,68],borderColor:'#ce93d8',borderWidth:2,fill:false,tension:.4,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#ce93d8'},{label:'Composite Score',data:[76.2,74.5,71.3,67,62.5,58.3,54,52,57,64,70.5,74.5],borderColor:'#ffffff',borderWidth:3,backgroundColor:mkG(document.getElementById('healthChart').getContext('2d'),'rgba(255,255,255,0.06)','rgba(255,255,255,0)'),fill:true,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:'#ffffff',pointHoverBorderColor:'#040e08',pointHoverBorderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:2800,easing:'easeInOutQuart'},interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top',align:'end'}},scales:{x:{grid:{display:false}},y:{min:30,max:100,ticks:{stepSize:10}}}}});
+
+initHeatmap();
+
+function aC(eid,t,dur,suf){const el=document.getElementById(eid);if(!el)return;const st=performance.now();suf=suf||'';function u(n){const e=n-st,p=Math.min(e/dur,1),ea=1-Math.pow(1-p,3);el.textContent=Math.round(ea*t)+suf;if(p<1)requestAnimationFrame(u)}requestAnimationFrame(u)}
+setTimeout(function(){aC('safetyValue',64,2000);aC('popValue',184,2000);aC('vulnValue',23,2000)},600);
+function aB(sel,del){setTimeout(function(){document.querySelectorAll(sel).forEach(function(b){b.style.width=b.getAttribute('data-width')+'%'})},del)}
+aB('.risk-fill',800);aB('.zone-fill',1000);setTimeout(function(){document.getElementById('safetyBar').style.width='64%'},900);
+const obs=new IntersectionObserver(function(en){en.forEach(function(e){if(e.isIntersecting){e.target.style.opacity='1';e.target.style.transform='translateY(0)'}})},{threshold:0.1});document.querySelectorAll('.holo-card, .ai-card').forEach(function(el){obs.observe(el)});
+}
+
+function initHeatmap(){
+const canvas=document.getElementById('heatmapCanvas'),ctx=canvas.getContext('2d');let W,H,dpr,mX=-1000,mY=-1000,hNode=null,time=0;
+const nodes=[{name:'Yelahanka',rx:.22,ry:.14,risk:72,zone:'A',size:7},{name:'Devanahalli',rx:.32,ry:.08,risk:45,zone:'A',size:5},{name:'Hebbal',rx:.38,ry:.22,risk:68,zone:'A',size:6},{name:'Rajajinagar',rx:.28,ry:.32,risk:82,zone:'A',size:8},{name:'Malleswaram',rx:.32,ry:.28,risk:76,zone:'A',size:7},{name:'Peenya',rx:.18,ry:.28,risk:64,zone:'A',size:6},{name:'Jalahalli',rx:.24,ry:.20,risk:58,zone:'A',size:5},{name:'Majestic',rx:.38,ry:.38,risk:85,zone:'B',size:9},{name:'Shivajinagar',rx:.44,ry:.36,risk:79,zone:'B',size:7},{name:'Indiranagar',rx:.52,ry:.38,risk:61,zone:'B',size:6},{name:'MG Road',rx:.48,ry:.42,risk:71,zone:'B',size:7},{name:'Koramangala',rx:.56,ry:.50,risk:55,zone:'B',size:6},{name:'Jayanagar',rx:.42,ry:.52,risk:48,zone:'B',size:6},{name:'Basavanagudi',rx:.40,ry:.46,risk:38,zone:'B',size:5},{name:'BTM Layout',rx:.50,ry:.58,risk:52,zone:'B',size:6},{name:'HSR Layout',rx:.58,ry:.54,risk:44,zone:'B',size:5},{name:'Electronic City',rx:.52,ry:.78,risk:67,zone:'C',size:7},{name:'Whitefield',rx:.78,ry:.42,risk:73,zone:'D',size:7},{name:'Marathahalli',rx:.68,ry:.40,risk:62,zone:'D',size:6},{name:'KR Puram',rx:.72,ry:.34,risk:56,zone:'D',size:5},{name:'Sarjapur',rx:.68,ry:.58,risk:41,zone:'D',size:5},{name:'Hosur Road',rx:.56,ry:.68,risk:50,zone:'C',size:5},{name:'Bommanahalli',rx:.48,ry:.64,risk:47,zone:'C',size:5},{name:'Banashankari',rx:.34,ry:.58,risk:33,zone:'C',size:5},{name:'Girinagar',rx:.36,ry:.52,risk:29,zone:'C',size:4},{name:'JP Nagar',rx:.44,ry:.62,risk:36,zone:'C',size:5},{name:'Kengeri',rx:.16,ry:.52,risk:22,zone:'C',size:5},{name:'Mysore Road',rx:.20,ry:.44,risk:54,zone:'B',size:5},{name:'Yeswanthpur',rx:.24,ry:.34,risk:69,zone:'A',size:6},{name:'Tumkur Road',rx:.10,ry:.36,risk:48,zone:'A',size:4}];
+const CD=.18,conn=[];for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const dx=nodes[i].rx-nodes[j].rx,dy=nodes[i].ry-nodes[j].ry,d=Math.sqrt(dx*dx+dy*dy);if(d<CD)conn.push({a:i,b:j,dist:d,phase:Math.random()*Math.PI*2})}
+const mP=[];for(let i=0;i<50;i++)mP.push({x:Math.random(),y:Math.random(),vx:(Math.random()-.5)*.0003,vy:(Math.random()-.5)*.0003-.0001,r:Math.random()*1.2+.3,alpha:Math.random()*.3+.05,phase:Math.random()*Math.PI*2});
+function resize(){const r=canvas.parentElement.getBoundingClientRect();dpr=window.devicePixelRatio||1;W=r.width;H=r.height;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}resize();window.addEventListener('resize',resize);
+canvas.addEventListener('mousemove',function(e){const r=canvas.getBoundingClientRect();mX=e.clientX-r.left;mY=e.clientY-r.top});canvas.addEventListener('mouseleave',function(){mX=-1000;mY=-1000;hNode=null});
+function rC(r,a){a=a||1;if(r<=30)return'rgba(0, 230,118,'+a+')';if(r<=55)return'rgba(0,191,165,'+a+')';if(r<=75)return'rgba(255,171, 0,'+a+')';return'rgba(255, 82, 82,'+a+')'}
+function rH(r){if(r<=30)return'#00e676';if(r<=55)return'#00bfa5';if(r<=75)return'#ffab00';return'#ff5252'}
+function pS(r){return r>75?3.5:r>55?2.2:r>30?1.5:1}
+function gI(r){return r>75?1:r>55?.65:r>30?.4:.25}
+function rR(ctx,x,y,w,h,r){r=Math.max(0,Math.min(r,Math.min(w,h)/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath()}
+
+function draw(){time+=.016;ctx.clearRect(0,0,W,H);ctx.fillStyle='#040e08';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='rgba(0,230,118,0.025)';ctx.lineWidth=.5;for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ctx.strokeStyle='rgba(0,230,118,0.04)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W*.08,H*.18);ctx.quadraticCurveTo(W*.15,H*.05,W*.40,H*.04);ctx.quadraticCurveTo(W*.65,H*.03,W*.82,H*.15);ctx.quadraticCurveTo(W*.88,H*.30,W*.85,H*.48);ctx.quadraticCurveTo(W*.78,H*.65,W*.68,H*.72);ctx.quadraticCurveTo(W*.55,H*.88,W*.40,H*.82);ctx.quadraticCurveTo(W*.22,H*.78,W*.12,H*.62);ctx.quadraticCurveTo(W*.04,H*.42,W*.06,H*.28);ctx.closePath();ctx.stroke();ctx.fillStyle='rgba(0,230,118,0.008)';ctx.fill();
+mP.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.phase+=.015;if(p.x<0)p.x=1;if(p.x>1)p.x=0;if(p.y<0)p.y=1;if(p.y>1)p.y=0;const px=p.x*W,py=p.y*H,a=p.alpha*(.5+.5*Math.sin(p.phase));const g=ctx.createRadialGradient(px,py,0,px,py,Math.max(.5,p.r*3));g.addColorStop(0,'rgba(0,230,117,'+(a*.5)+')');g.addColorStop(1,'rgba(0,230,117,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,Math.max(.5,p.r*3),0,Math.PI*2);ctx.fill()});
+conn.forEach(c=>{const nA=nodes[c.a],nB=nodes[c.b],ax=nA.rx*W,ay=nA.ry*H,bx=nB.rx*W,by=nB.ry*H,pr=1-(c.dist/CD),ba=.04+pr*.06,ar=(nA.risk+nB.risk)/2;ctx.strokeStyle=rC(ar,ba);ctx.lineWidth=.6+pr*.6;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();c.phase+=.012*pS(ar);const pp=(Math.sin(c.phase)*.5+.5),ppx=ax+(bx-ax)*pp,ppy=ay+(by-ay)*pp;const pg=ctx.createRadialGradient(ppx,ppy,0,ppx,ppy,Math.max(1,4+pr*4));pg.addColorStop(0,rC(ar,.5*pr));pg.addColorStop(1,rC(ar,0));ctx.fillStyle=pg;ctx.beginPath();ctx.arc(ppx,ppy,Math.max(1,4+pr*4),0,Math.PI*2);ctx.fill();const pp2=(Math.sin(c.phase+Math.PI)*.5+.5),ppx2=ax+(bx-ax)*pp2,ppy2=ay+(by-ay)*pp2;const pg2=ctx.createRadialGradient(ppx2,ppy2,0,ppx2,ppy2,Math.max(1,2+pr*3));pg2.addColorStop(0,rC(ar,.3*pr));pg2.addColorStop(1,rC(ar,0));ctx.fillStyle=pg2;ctx.beginPath();ctx.arc(ppx2,ppy2,Math.max(1,2+pr*3),0,Math.PI*2);ctx.fill()});
+hNode=null;nodes.forEach((n,idx)=>{const nx=n.rx*W,ny=n.ry*H,sp=pS(n.risk),gl=gI(n.risk),bs=n.size,pl=Math.sin(time*sp+idx*.7)*.5+.5;const dx=mX-nx,dy=mY-ny,md=Math.sqrt(dx*dx+dy*dy),ih=md<28;if(ih)hNode=n;const hb=ih?1.5:1,eg=gl*hb;const rr=Math.max(1,(bs+8+pl*8)*hb);ctx.strokeStyle=rC(n.risk,.08+pl*.08);ctx.lineWidth=1;ctx.beginPath();ctx.arc(nx,ny,rr,0,Math.PI*2);ctx.stroke();if(n.risk>55){const r2=Math.max(1,(bs+14+pl*14)*hb);ctx.strokeStyle=rC(n.risk,.03+pl*.04);ctx.lineWidth=.5;ctx.beginPath();ctx.arc(nx,ny,r2,0,Math.PI*2);ctx.stroke()}const gr=Math.max(1,(bs*2.5+pl*bs)*hb);const hg=ctx.createRadialGradient(nx,ny,0,nx,ny,gr);hg.addColorStop(0,rC(n.risk,.2*eg));hg.addColorStop(.4,rC(n.risk,.08*eg));hg.addColorStop(1,rC(n.risk,0));ctx.fillStyle=hg;ctx.beginPath();ctx.arc(nx,ny,gr,0,Math.PI*2);ctx.fill();const cr=Math.max(1,(bs*.5+pl*1.2)*hb);const cg=ctx.createRadialGradient(nx,ny,0,nx,ny,cr);cg.addColorStop(0,'rgba(255,255,255,0.9)');cg.addColorStop(.3,rC(n.risk,.95));cg.addColorStop(1,rC(n.risk,.4));ctx.fillStyle=cg;ctx.beginPath();ctx.arc(nx,ny,cr,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,255,255,'+(.6+pl*.3)+')';ctx.beginPath();ctx.arc(nx,ny,Math.max(.5,1.5*hb),0,Math.PI*2);ctx.fill()});
+if(hNode){const nx=hNode.rx*W,ny=hNode.ry*H,lb=hNode.name,rl=hNode.risk<=30?'SAFE':hNode.risk<=55?'MODERATE':hNode.risk<=75?'HIGH':'CRITICAL',cl=rH(hNode.risk);ctx.font="600 10px 'Orbitron', monospace";const tw=ctx.measureText(lb).width;ctx.font="600 8px 'Orbitron', monospace";const rw=ctx.measureText(rl+' — '+hNode.risk).width;const bW=Math.max(tw,rw)+24,bH=44;let tx=nx-bW/2,ty=ny-bH-18;if(ty<5)ty=ny+22;if(tx<5)tx=5;if(tx+bW>W-5)tx=W-bW-5;ctx.fillStyle='rgba(4,14,8,0.92)';ctx.strokeStyle=rC(hNode.risk,.5);ctx.lineWidth=1;rR(ctx,tx,ty,bW,bH,8);ctx.fill();ctx.stroke();ctx.fillStyle='#e8f5e9';ctx.font="600 10px 'Orbitron', monospace";ctx.textAlign='left';ctx.fillText(lb,tx+12,ty+17);ctx.fillStyle=cl;ctx.font="600 8px 'Orbitron', monospace";ctx.fillText(rl+' — '+hNode.risk,tx+12,ty+33);ctx.textAlign='start'}
+const vg=ctx.createRadialGradient(W/2,H/2,W*.25,W/2,H/2,W*.7);vg.addColorStop(0,'rgba(4,14,8,0)');vg.addColorStop(1,'rgba(4,14,8,0.55)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+window._hmRAF=requestAnimationFrame(draw)}draw();
+}
+</script>
+<script>
+document.getElementById("back-btn").addEventListener("click", () => {
+    window.location.href = "{{ url_for('dashboard') }}";
+});
+</script>
+<script>
+const selectedWard = JSON.parse(localStorage.getItem("selectedWard"));
+
+if (selectedWard) {
+    console.log("Selected Ward:", selectedWard);
+
+    // Example usage:
+    // document.getElementById("ward-name").innerText = selectedWard.name;
+}
+</script>
+</body>
+</html>

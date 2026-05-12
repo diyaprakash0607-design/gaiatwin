@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaiaTwin – AI Climate Oracle & Digital Twin</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-deep: #051210;
+  --bg-mid: #0c1f21;
+  --bg-card: rgba(12, 46, 44, 0.55);
+  --cyan: #4ade80;
+  --cyan-dim: rgba(74, 222, 128, 0.14);
+  --cyan-glow: rgba(94, 234, 212, 0.42);
+  --blue: #0ea5e9;
+  --blue-light: #93c5fd;
+  --white: #ecfdf5;
+  --white-dim: rgba(236, 253, 245, 0.68);
+  --white-faint: rgba(236, 253, 245, 0.09);
+  --glass: rgba(12, 50, 48, 0.52);
+  --glass-border: rgba(94, 234, 212, 0.2);
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body { background: var(--bg-deep); color: var(--white); font-family: var(--font-body); overflow-x: hidden; cursor: none; }
+
+#cursor { position:fixed;width:10px;height:10px;border-radius:50%;background:var(--cyan);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform .1s;box-shadow:0 0 12px var(--cyan),0 0 30px var(--cyan-glow); }
+#cursor-ring { position:fixed;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--cyan-glow);pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:all .18s ease; }
+
+#loader { position:fixed;inset:0;background:var(--bg-deep);z-index:10000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;transition:opacity .6s ease,visibility .6s ease; }
+#loader.hide { opacity:0;visibility:hidden; }
+.loader-logo { font-family:var(--font-head);font-size:2.4rem;font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-1px;display:flex;align-items:center;gap:18px; }
+.loader-bar-wrap { width:220px;height:2px;background:rgba(255,255,255,0.07);border-radius:99px;overflow:hidden; }
+.loader-bar { height:100%;background:linear-gradient(90deg,var(--cyan),var(--blue-light));border-radius:99px;animation:loadBar 1.6s ease-in-out forwards; }
+@keyframes loadBar { from{width:0} to{width:100%} }
+.loader-txt { font-size:.78rem;color:var(--white-dim);letter-spacing:3px;text-transform:uppercase; }
+
+nav { position:fixed;top:0;left:0;right:0;z-index:1000;padding:20px 60px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(16px);background:rgba(5,22,20,0.76);border-bottom:1px solid rgba(74,222,128,0.1);transition:padding .3s; }
+nav.scrolled { padding:14px 60px; }
+.nav-logo { font-family:var(--font-head);font-size:1.35rem;font-weight:800;background:linear-gradient(135deg,var(--cyan) 0%,var(--blue-light) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:flex;align-items:center;gap:14px; }
+.nav-logo span { font-weight:400;opacity:.7; }
+.nav-links { display:flex;gap:36px;list-style:none; }
+.nav-links a { color:var(--white-dim);text-decoration:none;font-size:.88rem;font-weight:500;letter-spacing:.5px;transition:color .2s;position:relative; }
+.nav-links a::after { content:'';position:absolute;left:0;bottom:-4px;width:0;height:1px;background:var(--cyan);transition:width .3s; }
+.nav-links a:hover { color:var(--cyan); }
+.nav-links a:hover::after { width:100%; }
+.nav-cta { padding:9px 22px;border:1px solid var(--cyan);border-radius:40px;color:var(--cyan) !important;font-size:.85rem !important;transition:background .2s,box-shadow .2s !important; }
+.nav-cta:hover { background:var(--cyan-dim);box-shadow:0 0 20px var(--cyan-glow); }
+.nav-cta::after { display:none !important; }
+
+.brand-logo-img {
+  object-fit: contain;
+  mix-blend-mode: screen;
+  filter: brightness(1.15) contrast(1.1);
+  pointer-events: none;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  display: block;
+  -webkit-mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, black 30%, transparent 72%);
+  mask-image: radial-gradient(ellipse 65% 65% at 50% 50%, black 30%, transparent 72%);
+}
+.nav-logo .brand-logo-img { width:78px;height:78px; }
+
+#hero { position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:120px 60px 80px; }
+.hero-sky { position:absolute;inset:0;background:radial-gradient(ellipse 100% 60% at 50% 0%,#134e4a 0%,#064e3b 42%,#051210 78%);will-change:transform; }
+.stars { position:absolute;inset:0;overflow:hidden; }
+.star { position:absolute;border-radius:50%;background:white;animation:twinkle var(--d) ease-in-out infinite alternate; }
+@keyframes twinkle { from{opacity:.2;transform:scale(1)} to{opacity:1;transform:scale(1.4)} }
+.clouds { position:absolute;inset:0;overflow:hidden;pointer-events:none; }
+.cloud { position:absolute;border-radius:80px;background:linear-gradient(90deg,rgba(74,222,128,0.07),rgba(56,189,248,0.06));filter:blur(40px);animation:driftCloud var(--cd) linear infinite; }
+@keyframes driftCloud { from{transform:translateX(-200px) translateY(0)} to{transform:translateX(calc(100vw + 200px)) translateY(30px)} }
+#particles { position:absolute;inset:0;pointer-events:none; }
+
+.hero-inner { position:relative;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;max-width:1200px;width:100%; }
+.hero-text {}
+.hero-badge { display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:40px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.25);font-size:.75rem;color:var(--cyan);letter-spacing:2px;text-transform:uppercase;margin-bottom:28px;animation:fadeUp .8s .2s both; }
+.pulse-dot { width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:pulse 1.4s ease infinite; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.5);opacity:.5} }
+.hero-h1 { font-family:var(--font-head);font-size:clamp(2.8rem,6vw,5rem);font-weight:800;line-height:1.05;letter-spacing:-2px;margin-bottom:24px;animation:fadeUp .8s .35s both; }
+.hero-h1 .line2 { background:linear-gradient(90deg,var(--cyan) 0%,#5eead4 50%,var(--blue-light) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+.hero-sub { font-size:1.1rem;color:var(--white-dim);line-height:1.7;max-width:480px;margin-bottom:40px;font-weight:300;animation:fadeUp .8s .5s both; }
+.hero-btns { display:flex;gap:16px;flex-wrap:wrap;animation:fadeUp .8s .65s both; }
+.btn-primary { position:relative;overflow:hidden;padding:15px 36px;border-radius:50px;background:linear-gradient(135deg,var(--cyan) 0%,var(--blue) 100%);color:#042f2e;font-family:var(--font-head);font-weight:700;font-size:.95rem;border:none;cursor:none;letter-spacing:.5px;box-shadow:0 0 30px rgba(74,222,128,0.35),0 6px 24px rgba(0,0,0,0.4);transition:transform .2s,box-shadow .2s;display:inline-flex;align-items:center;gap:8px; }
+.btn-primary:hover { transform:translateY(-2px);box-shadow:0 0 50px rgba(74,222,128,0.55),0 12px 32px rgba(0,0,0,0.5); }
+.btn-primary .ripple { position:absolute;border-radius:50%;background:rgba(255,255,255,0.35);transform:scale(0);animation:rippleAnim .6s linear;pointer-events:none; }
+@keyframes rippleAnim { to{transform:scale(4);opacity:0} }
+.btn-outline { padding:15px 36px;border-radius:50px;background:transparent;color:var(--white);font-family:var(--font-head);font-weight:600;font-size:.95rem;border:1px solid rgba(255,255,255,0.2);cursor:none;letter-spacing:.5px;backdrop-filter:blur(8px);transition:border-color .2s,box-shadow .2s,background .2s; }
+.btn-outline:hover { border-color:var(--cyan);box-shadow:0 0 20px var(--cyan-glow);background:var(--cyan-dim); }
+
+.hero-visual { position:relative;display:flex;align-items:center;justify-content:center;animation:fadeUp .8s .4s both; }
+.globe-wrap { position:relative;width:420px;height:420px; }
+.ring { position:absolute;border-radius:50%;border:1px solid rgba(74,222,128,0.18);top:50%;left:50%;transform:translate(-50%,-50%) rotateX(70deg);animation:spinRing var(--rs) linear infinite; }
+@keyframes spinRing { to{transform:translate(-50%,-50%) rotateX(70deg) rotate(360deg)} }
+.ring:nth-child(1) { width:300px;height:300px;--rs:12s;border-color:rgba(74,222,128,0.22); }
+.ring:nth-child(2) { width:380px;height:380px;--rs:20s;animation-direction:reverse; }
+.ring:nth-child(3) { width:440px;height:440px;--rs:28s;border-color:rgba(56,189,248,0.16); }
+.globe { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:200px;height:200px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#14b8a6 0%,#065f46 52%,#051210 100%);box-shadow:0 0 0 1px rgba(94,234,212,0.28),0 0 40px rgba(74,222,128,0.22),0 0 80px rgba(14,165,233,0.22),inset 0 0 40px rgba(0,0,0,0.5);overflow:hidden;animation:globeFloat 4s ease-in-out infinite; }
+@keyframes globeFloat { 0%,100%{transform:translate(-50%,-50%) translateY(0)} 50%{transform:translate(-50%,-50%) translateY(-12px)} }
+.globe-grid { position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 14px,rgba(94,234,212,0.09) 14px,rgba(94,234,212,0.09) 15px),repeating-linear-gradient(90deg,transparent,transparent 14px,rgba(94,234,212,0.09) 14px,rgba(94,234,212,0.09) 15px);border-radius:50%;animation:gridSpin 20s linear infinite; }
+@keyframes gridSpin { to{transform:rotate(360deg)} }
+.globe-glow { position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,0.12) 0%,rgba(74,222,128,0.06) 40%,transparent 70%);animation:glowPulse 3s ease-in-out infinite; }
+@keyframes glowPulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+.data-dot { position:absolute;width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:dotPulse 2s ease-in-out infinite; }
+@keyframes dotPulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.6);opacity:.5} }
+.info-chip { position:absolute;padding:8px 14px;background:var(--glass);border:1px solid var(--glass-border);border-radius:10px;backdrop-filter:blur(12px);font-size:.75rem;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,0.3);animation:chipFloat var(--cf) ease-in-out infinite;white-space:nowrap; }
+@keyframes chipFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+.chip-icon { display:flex;align-items:center;color:var(--cyan);flex-shrink:0; }
+.chip-label { color:var(--white-dim);font-size:.7rem; }
+.chip-val { color:var(--cyan);font-weight:600;font-size:.82rem; }
+.scroll-hint { position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;animation:fadeUp .8s 1.2s both; }
+.scroll-line { width:1px;height:50px;background:linear-gradient(to bottom,transparent,var(--cyan));animation:scrollDrop 1.5s ease-in-out infinite; }
+@keyframes scrollDrop { 0%{transform:scaleY(0);transform-origin:top;opacity:0} 50%{transform:scaleY(1);opacity:1} 100%{transform:scaleY(1);transform-origin:bottom;opacity:0} }
+.scroll-txt { font-size:.68rem;color:var(--white-dim);letter-spacing:3px;text-transform:uppercase; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+section { padding:100px 60px; }
+.section-h2 { font-family:var(--font-head);font-size:clamp(2rem,4vw,3.2rem);font-weight:800;letter-spacing:-1.5px;line-height:1.1;margin-bottom:18px; }
+.section-sub { color:var(--white-dim);font-size:1.05rem;line-height:1.7;font-weight:300;max-width:560px; }
+.max-w { max-width:1200px;margin:0 auto; }
+.reveal { opacity:0;transform:translateY(40px);transition:opacity .7s ease,transform .7s ease; }
+.reveal.visible { opacity:1;transform:none; }
+.reveal-delay-1 { transition-delay:.1s; }
+.reveal-delay-2 { transition-delay:.2s; }
+.reveal-delay-3 { transition-delay:.3s; }
+.reveal-delay-4 { transition-delay:.4s; }
+
+#problem { background:linear-gradient(180deg,var(--bg-deep) 0%,var(--bg-mid) 100%); }
+.problem-grid { display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;max-width:1200px;margin:0 auto; }
+.problem-cards { display:flex;flex-direction:column;gap:20px; }
+.prob-card { display:flex;align-items:flex-start;gap:20px;padding:28px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px);transition:transform .3s,box-shadow .3s,border-color .3s; }
+.prob-card:hover { transform:translateX(6px);box-shadow:0 0 30px rgba(74,222,128,0.1);border-color:rgba(74,222,128,0.3); }
+.prob-icon { flex-shrink:0;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,0.04);color:var(--cyan); }
+.prob-title { font-family:var(--font-head);font-size:1.1rem;font-weight:700;margin-bottom:6px; }
+.prob-desc { color:var(--white-dim);font-size:.9rem;line-height:1.6;font-weight:300; }
+.problem-visual { display:flex;flex-direction:column;gap:24px; }
+.meter-label { display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:8px;color:var(--white-dim); }
+.meter-bar { height:6px;background:rgba(255,255,255,0.07);border-radius:99px;overflow:hidden; }
+.meter-fill { height:100%;border-radius:99px;width:0%;transition:width 1.5s cubic-bezier(.4,0,.2,1); }
+.meter-heat .meter-fill { background:linear-gradient(90deg,#ff6b35,#ff1744);box-shadow:0 0 10px rgba(255,23,68,.4); }
+.meter-aqi .meter-fill { background:linear-gradient(90deg,#ffd600,#ff6d00);box-shadow:0 0 10px rgba(255,109,0,.4); }
+.meter-flood .meter-fill { background:linear-gradient(90deg,#00b0ff,#0091ea);box-shadow:0 0 10px rgba(0,145,234,.4); }
+.meter-val { color:var(--white);font-family:var(--font-head);font-weight:700; }
+.big-stat { padding:28px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px);text-align:center; }
+.big-stat-num { font-family:var(--font-head);font-size:4rem;font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+.big-stat-txt { color:var(--white-dim);font-size:.9rem;margin-top:4px; }
+
+#solution { background:linear-gradient(180deg,var(--bg-mid) 0%,#071c1a 100%);position:relative;overflow:hidden; }
+#solution::before { content:'';position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,0.06) 0%,transparent 70%);top:-100px;right:-150px;pointer-events:none; }
+.solution-header { text-align:center;margin-bottom:70px; }
+.solution-cards { display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1200px;margin:0 auto; }
+.sol-card { padding:36px 30px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(16px);position:relative;overflow:hidden;transition:transform .35s,box-shadow .35s,border-color .35s; }
+.sol-card::before { content:'';position:absolute;top:-60px;left:-60px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,0.1) 0%,transparent 70%);opacity:0;transition:opacity .4s; }
+.sol-card:hover { transform:translateY(-8px);box-shadow:0 20px 60px rgba(0,0,0,0.4),0 0 40px rgba(74,222,128,0.12);border-color:rgba(74,222,128,0.35); }
+.sol-card:hover::before { opacity:1; }
+.sol-icon { width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,rgba(74,222,128,0.16),rgba(14,165,233,0.14));border:1px solid rgba(74,222,128,0.2);display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:24px;font-family:var(--font-head);font-weight:800;color:var(--cyan); }
+.sol-title { font-family:var(--font-head);font-size:1.25rem;font-weight:700;margin-bottom:12px; }
+.sol-desc { color:var(--white-dim);font-size:.9rem;line-height:1.7;font-weight:300; }
+.sol-badge { display:inline-block;margin-top:18px;padding:4px 12px;border-radius:99px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.2);font-size:.7rem;color:var(--cyan);letter-spacing:1px; }
+
+#howitworks { background:linear-gradient(180deg,#071c1a 0%,var(--bg-deep) 100%);overflow:hidden; }
+.hiw-header { text-align:center;margin-bottom:80px; }
+.timeline { display:flex;gap:0;max-width:1200px;margin:0 auto;position:relative; }
+.timeline::before { content:'';position:absolute;top:38px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent); }
+.tl-step { flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px;position:relative; }
+.tl-num { width:76px;height:76px;border-radius:50%;border:1px solid var(--glass-border);background:var(--glass);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-size:1.5rem;font-weight:800;color:var(--cyan);margin-bottom:28px;position:relative;z-index:1;transition:box-shadow .3s,border-color .3s;box-shadow:0 0 0 0 var(--cyan-glow); }
+.tl-step:hover .tl-num { border-color:var(--cyan);box-shadow:0 0 30px var(--cyan-glow); }
+.tl-title { font-family:var(--font-head);font-size:1.05rem;font-weight:700;margin-bottom:10px; }
+.tl-desc { color:var(--white-dim);font-size:.87rem;line-height:1.6;font-weight:300; }
+
+#features { background:var(--bg-deep);position:relative; }
+#features::before { content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:800px;height:400px;border-radius:50%;background:radial-gradient(ellipse,rgba(74,222,128,0.04) 0%,transparent 70%);pointer-events:none; }
+.features-header { text-align:center;margin-bottom:60px; }
+.features-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:20px;max-width:1200px;margin:0 auto; }
+.feat-card { padding:32px 24px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px);transition:transform .3s,box-shadow .3s,border-color .3s,background .3s;cursor:none; }
+.feat-card:hover { transform:translateY(-6px) scale(1.02);box-shadow:0 16px 50px rgba(0,0,0,0.4),0 0 30px rgba(74,222,128,0.1);border-color:rgba(74,222,128,0.3);background:rgba(10,52,48,0.82); }
+.feat-icon { margin-bottom:18px;display:flex;align-items:center;color:var(--cyan); }
+.feat-title { font-family:var(--font-head);font-size:1.05rem;font-weight:700;margin-bottom:10px; }
+.feat-desc { color:var(--white-dim);font-size:.85rem;line-height:1.6;font-weight:300; }
+.feat-link { display:inline-flex;align-items:center;gap:6px;margin-top:18px;color:var(--cyan);font-size:.8rem;font-weight:500;text-decoration:none;opacity:0;transition:opacity .3s; }
+.feat-card:hover .feat-link { opacity:1; }
+
+#dashboard { background:linear-gradient(180deg,var(--bg-deep) 0%,#061816 100%);padding:100px 60px; }
+.dash-header { text-align:center;margin-bottom:60px; }
+.dash-outer { max-width:1050px;margin:0 auto;border-radius:28px;padding:3px;background:linear-gradient(135deg,rgba(74,222,128,0.32),rgba(14,165,233,0.22),transparent); }
+.dash-inner { border-radius:26px;background:rgba(5,26,28,0.96);overflow:hidden; }
+.dash-topbar { padding:16px 24px;background:rgba(255,255,255,0.03);border-bottom:1px solid rgba(74,222,128,0.08);display:flex;align-items:center;gap:12px; }
+.dot { width:12px;height:12px;border-radius:50%; }
+.dot-r { background:#ff5f57; }
+.dot-y { background:#febc2e; }
+.dot-g { background:#4ade80; }
+.dash-title { margin-left:10px;font-size:.82rem;color:var(--white-dim);letter-spacing:1px; }
+.dash-status { margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.72rem;color:#6ee7b7; }
+.status-dot { width:6px;height:6px;border-radius:50%;background:#6ee7b7;animation:pulse 1.4s ease infinite; }
+.dash-body { padding:30px;display:grid;grid-template-columns:repeat(3,1fr) 1.4fr;gap:20px; }
+.dash-metric { padding:22px 20px;border-radius:16px;background:rgba(255,255,255,0.03);border:1px solid rgba(74,222,128,0.08);transition:border-color .3s; }
+.dash-metric:hover { border-color:rgba(74,222,128,0.25); }
+.dm-label { font-size:.7rem;color:var(--white-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px; }
+.dm-val { font-family:var(--font-head);font-size:2.2rem;font-weight:800;line-height:1;margin-bottom:6px; }
+.dm-temp .dm-val { color:#ff7043; }
+.dm-aqi .dm-val { color:#ffd600; }
+.dm-risk .dm-val { color:var(--cyan); }
+.dm-change { font-size:.75rem; }
+.change-up { color:#ff5252; }
+.change-dn { color:#6ee7b7; }
+.dm-unit { font-size:.85rem;opacity:.5; }
+.spark { display:flex;align-items:flex-end;gap:3px;margin-top:10px;height:30px; }
+.spark-bar { flex:1;border-radius:2px 2px 0 0;background:linear-gradient(to top,var(--cyan),rgba(56,189,248,0.35));transition:height .6s cubic-bezier(.4,0,.2,1);min-height:2px; }
+.dash-graph { grid-row:1/3;padding:22px 20px;border-radius:16px;background:rgba(255,255,255,0.03);border:1px solid rgba(74,222,128,0.08); }
+.dg-title { font-size:.7rem;color:var(--white-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px; }
+.graph-svg { width:100%; }
+.dash-map { grid-column:1/4;padding:20px;border-radius:16px;background:rgba(255,255,255,0.03);border:1px solid rgba(74,222,128,0.08);display:flex;align-items:center;gap:16px; }
+.dm-map-icon { color:var(--cyan);display:flex;align-items:center;flex-shrink:0; }
+.dm-map-info { flex:1; }
+.dm-map-title { font-family:var(--font-head);font-size:.95rem;font-weight:700;margin-bottom:4px; }
+.dm-map-sub { font-size:.8rem;color:var(--white-dim); }
+.risk-bars { display:flex;gap:4px;margin-top:10px; }
+.rb { height:6px;border-radius:99px;flex:1;transition:background .3s; }
+
+#audience { background:#071816; }
+.audience-header { text-align:center;margin-bottom:60px; }
+.audience-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:28px;max-width:1000px;margin:0 auto; }
+.aud-card { padding:44px 32px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px);text-align:center;transition:transform .3s,box-shadow .3s;position:relative;overflow:hidden; }
+.aud-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);transform:scaleX(0);transition:transform .4s; }
+.aud-card:hover { transform:translateY(-8px);box-shadow:0 20px 50px rgba(0,0,0,0.4); }
+.aud-card:hover::after { transform:scaleX(1); }
+.aud-emoji { margin-bottom:20px;display:flex;justify-content:center;align-items:center;color:var(--cyan); }
+.aud-title { font-family:var(--font-head);font-size:1.3rem;font-weight:700;margin-bottom:12px; }
+.aud-desc { color:var(--white-dim);font-size:.88rem;line-height:1.7;font-weight:300; }
+
+#impact { background:linear-gradient(135deg,#071816 0%,#0f2925 50%,#071816 100%);text-align:center;position:relative;overflow:hidden; }
+#impact::before { content:'';position:absolute;width:700px;height:700px;border-radius:50%;border:1px solid rgba(74,222,128,0.07);top:50%;left:50%;transform:translate(-50%,-50%); }
+#impact::after { content:'';position:absolute;width:900px;height:900px;border-radius:50%;border:1px solid rgba(74,222,128,0.04);top:50%;left:50%;transform:translate(-50%,-50%); }
+.impact-h2 { font-family:var(--font-head);font-size:clamp(2.4rem,5vw,4rem);font-weight:800;letter-spacing:-2px;margin-bottom:20px;position:relative;z-index:1; }
+.impact-h2 span { background:linear-gradient(135deg,var(--cyan),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+.impact-sub { color:var(--white-dim);max-width:540px;margin:0 auto 60px;font-size:1.05rem;line-height:1.7;font-weight:300;position:relative;z-index:1; }
+.impact-benefits { display:flex;justify-content:center;gap:28px;flex-wrap:wrap;position:relative;z-index:1; }
+.benefit-card { padding:28px 24px;min-width:200px;border-radius:20px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px);transition:transform .3s,box-shadow .3s; }
+.benefit-card:hover { transform:translateY(-6px);box-shadow:0 16px 40px rgba(0,0,0,.4),0 0 20px rgba(74,222,128,.1); }
+.benefit-pct { font-family:var(--font-head);font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+.benefit-label { color:var(--white-dim);font-size:.85rem;margin-top:6px; }
+
+footer { background:#061514;border-top:1px solid rgba(74,222,128,0.08);padding:50px 60px 36px; }
+.footer-inner { max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:24px; }
+.footer-logo-wrap { display:flex;flex-direction:column; }
+.footer-logo { font-family:var(--font-head);font-size:1.4rem;font-weight:800;background:linear-gradient(135deg,var(--cyan),var(--blue-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;display:flex;align-items:center;gap:14px; }
+.footer-logo .brand-logo-img { width:66px;height:66px; }
+.footer-tagline { color:var(--white-dim);font-size:.82rem;margin-top:4px; }
+.footer-links { display:flex;gap:28px;list-style:none; }
+.footer-links a { color:var(--white-dim);text-decoration:none;font-size:.85rem;transition:color .2s; }
+.footer-links a:hover { color:var(--cyan); }
+.footer-socials { display:flex;gap:14px; }
+.social-btn { width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:1rem;cursor:none;transition:background .2s,border-color .2s,box-shadow .2s,transform .2s; }
+.social-btn:hover { background:var(--cyan-dim);border-color:var(--cyan);box-shadow:0 0 14px var(--cyan-glow);transform:translateY(-3px); }
+.footer-bottom { display:flex;align-items:center;justify-content:flex-end;margin-top:30px;padding-top:15px; }
+.footer-copy { color:var(--white-dim);font-size:.78rem; }
+
+@media (max-width:1024px) {
+  .hero-inner { grid-template-columns:1fr; }
+  .hero-visual { display:none; }
+  .features-grid { grid-template-columns:repeat(2,1fr); }
+  .dash-body { grid-template-columns:repeat(3,1fr); }
+  .dash-graph { grid-row:auto;grid-column:1/4; }
+  .dash-map { grid-column:1/4; }
+}
+@media (max-width:768px) {
+  nav { padding:16px 24px; }
+  .nav-links { display:none; }
+  .nav-logo .brand-logo-img { width:58px;height:58px; }
+  section { padding:70px 24px; }
+  #hero { padding:100px 24px 60px; }
+  .solution-cards { grid-template-columns:1fr; }
+  .timeline { flex-direction:column;gap:40px; }
+  .timeline::before { display:none; }
+  .features-grid { grid-template-columns:1fr; }
+  .problem-grid { grid-template-columns:1fr; }
+  .audience-grid { grid-template-columns:1fr; }
+  .dash-body { grid-template-columns:1fr 1fr; }
+  .dash-graph { grid-column:1/3; }
+  .dash-map { grid-column:1/3; }
+  footer { padding:40px 24px 28px; }
+  .footer-inner { flex-direction:column;align-items:flex-start; }
+  .footer-logo .brand-logo-img { width:50px;height:50px; }
+  .footer-bottom { flex-direction:column;align-items:flex-start; }
+}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<div id="loader">
+  <div class="loader-logo">
+    <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306" alt="GaiaTwin Logo" class="brand-logo-img" style="width:86px;height:86px;" onerror="this.style.display='none'">
+    GaiaTwin
+  </div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+  <div class="loader-txt">Initializing AI Climate Oracle</div>
+</div>
+
+<nav id="nav">
+  <div class="nav-logo">
+    <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306" alt="GaiaTwin Logo" class="brand-logo-img" onerror="this.style.display='none'">
+    Gaia<span>Twin</span>
+  </div>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#solution">Solution</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="/login" class="nav-cta">Login</a></li>
+  </ul>
+</nav>
+
+<section id="hero">
+  <div class="hero-sky"></div>
+  <div class="stars" id="stars"></div>
+  <div class="clouds" id="clouds"></div>
+  <canvas id="particles"></canvas>
+  <div class="hero-inner">
+    <div class="hero-text">
+      <h1 class="hero-h1">Predict the<br><span class="line2">Future of</span><br>Your City.</h1>
+      <p class="hero-sub">Simulate climate impact. Make smarter decisions. Save the planet — one digital twin at a time.</p>
+      <div class="hero-btns">
+      <a href="/login" class="btn-primary" onclick="createRipple(event,this)">
+       ▶ Start Simulation
+      </a>
+      </button>
+      <button class="btn-outline" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">Explore Features ↓</button>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="globe-wrap">
+        <div class="ring" style="--rs:12s"></div>
+        <div class="ring" style="--rs:20s"></div>
+        <div class="ring" style="--rs:28s"></div>
+        <div class="globe"><div class="globe-grid"></div></div>
+        <div class="globe-glow"></div>
+        <div class="data-dot" style="top:22%;left:60%;animation-delay:.3s"></div>
+        <div class="data-dot" style="top:55%;left:24%;animation-delay:.7s"></div>
+        <div class="data-dot" style="top:70%;left:68%;animation-delay:1.1s"></div>
+        <div class="info-chip" style="top:8%;left:-30px;--cf:3.2s">
+          <span class="chip-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></span>
+          <div><div class="chip-label">Temp</div><div class="chip-val">+2.4°C</div></div>
+        </div>
+        <div class="info-chip" style="bottom:18%;right:-20px;--cf:4s">
+          <span class="chip-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg></span>
+          <div><div class="chip-label">AQI</div><div class="chip-val">87 Moderate</div></div>
+        </div>
+        <div class="info-chip" style="bottom:6%;left:10%;--cf:2.8s">
+          <span class="chip-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5s2.5 2 5 2 2.5-2 5-2"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2"/></svg></span>
+          <div><div class="chip-label">Flood Risk</div><div class="chip-val">Medium</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-hint"><div class="scroll-line"></div><div class="scroll-txt">Scroll</div></div>
+</section>
+
+<section id="problem">
+  <div class="problem-grid">
+    <div>
+      <h2 class="section-h2 reveal reveal-delay-1">Climate data is complex.<br>Decisions are guesswork.</h2>
+      <p class="section-sub reveal reveal-delay-2">City planners, NGOs and governments struggle to understand cascading climate risks — without tools to model outcomes before they act.</p>
+      <div class="problem-cards" style="margin-top:40px">
+        <div class="prob-card reveal reveal-delay-2">
+          <div class="prob-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div>
+          <div><div class="prob-title">Rising Urban Heat</div><div class="prob-desc">Cities are up to 7°C hotter than rural areas. Heat islands cause excess mortality and cripple energy grids.</div></div>
+        </div>
+        <div class="prob-card reveal reveal-delay-3">
+          <div class="prob-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 17H7"/><path d="M17 21H9"/></svg></div>
+          <div><div class="prob-title">Air Pollution Crisis</div><div class="prob-desc">7 million deaths per year from poor air quality. Pollution hotspots shift daily — legacy systems can't keep up.</div></div>
+        </div>
+        <div class="prob-card reveal reveal-delay-4">
+          <div class="prob-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5s2.5 2 5 2 2.5-2 5-2"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2"/></svg></div>
+          <div><div class="prob-title">Escalating Flood Risk</div><div class="prob-desc">Urban flooding now affects 1 in 4 cities globally. Aging infrastructure combined with extreme weather is catastrophic.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="problem-visual reveal reveal-delay-2">
+      <div class="big-stat" style="margin-bottom:24px"><div class="big-stat-num">$16T</div><div class="big-stat-txt">Global climate damage projected by 2050</div></div>
+      <div style="padding:28px;border-radius:18px;background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(12px)">
+        <div style="font-family:var(--font-head);font-size:.85rem;font-weight:700;margin-bottom:24px;color:var(--white-dim);letter-spacing:1px;text-transform:uppercase">Risk Indicators · Live</div>
+        <div class="meter-bar-wrap meter-heat" style="margin-bottom:18px"><div class="meter-label"><span>Urban Heat Index</span><span class="meter-val change-up">+78%</span></div><div class="meter-bar"><div class="meter-fill" data-width="78"></div></div></div>
+        <div class="meter-bar-wrap meter-aqi" style="margin-bottom:18px"><div class="meter-label"><span>Air Quality Degradation</span><span class="meter-val" style="color:#ffd600">65%</span></div><div class="meter-bar"><div class="meter-fill" data-width="65"></div></div></div>
+        <div class="meter-bar-wrap meter-flood"><div class="meter-label"><span>Flood Vulnerability</span><span class="meter-val" style="color:#00b0ff">52%</span></div><div class="meter-bar"><div class="meter-fill" data-width="52"></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="solution">
+  <div class="solution-header">
+    <h2 class="section-h2 reveal reveal-delay-1" style="text-align:center">Your city's AI-powered<br>digital twin</h2>
+    <p class="section-sub reveal reveal-delay-2" style="margin:0 auto;text-align:center">GaiaTwin creates a living, breathing simulation of your city. Test any intervention — from planting trees to redesigning drainage — and see the impact instantly.</p>
+  </div>
+  <div class="solution-cards">
+    <div class="sol-card reveal reveal-delay-1"><div class="sol-icon">1</div><div class="sol-title">Digital City Twin</div><div class="sol-desc">An AI-generated replica of your city ingesting satellite data, IoT sensors, weather feeds, and traffic flows in real-time.</div><span class="sol-badge">Real-time sync</span></div>
+    <div class="sol-card reveal reveal-delay-2"><div class="sol-icon">2</div><div class="sol-title">Instant Simulations</div><div class="sol-desc">Simulate planting 10,000 trees, adding solar panels, or upgrading drainage — see projected outcomes in seconds, not months.</div><span class="sol-badge">Sub-second results</span></div>
+    <div class="sol-card reveal reveal-delay-3"><div class="sol-icon">3</div><div class="sol-title">Predictive Intelligence</div><div class="sol-desc">Our oracle engine forecasts climate risks 10 years ahead. Identify threats before they become crises and act with confidence.</div><span class="sol-badge">10-year forecast</span></div>
+  </div>
+</section>
+
+<section id="howitworks">
+  <div class="hiw-header">
+    <h2 class="section-h2 reveal reveal-delay-1" style="text-align:center">How GaiaTwin Works</h2>
+    <p class="section-sub reveal reveal-delay-2" style="margin:0 auto;text-align:center">Four steps from raw data to actionable climate intelligence.</p>
+  </div>
+  <div class="timeline max-w">
+    <div class="tl-step reveal reveal-delay-1"><div class="tl-num">01</div><div class="tl-title">Collect Real-World Data</div><div class="tl-desc">We ingest satellite imagery, IoT sensors, historical climate records, and urban infrastructure maps.</div></div>
+    <div class="tl-step reveal reveal-delay-2"><div class="tl-num">02</div><div class="tl-title">Build Digital Twin</div><div class="tl-desc">Our AI assembles a high-fidelity, multi-layered simulation model of your city's climate systems.</div></div>
+    <div class="tl-step reveal reveal-delay-3"><div class="tl-num">03</div><div class="tl-title">Run Simulations</div><div class="tl-desc">Test any scenario — policy changes, infrastructure upgrades, green interventions — and iterate at zero cost.</div></div>
+    <div class="tl-step reveal reveal-delay-4"><div class="tl-num">04</div><div class="tl-title">Get Insights</div><div class="tl-desc">Receive AI-driven recommendations ranked by impact, cost-efficiency, and implementation speed.</div></div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="features-header"><h2 class="section-h2 reveal reveal-delay-1" style="text-align:center">Built for climate-grade AI</h2></div>
+  <div class="features-grid max-w">
+    <div class="feat-card reveal reveal-delay-1">
+      <span class="feat-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+      <div class="feat-title">Predictive Modeling</div><div class="feat-desc">Deep learning models trained on 50 years of climate data across 200 cities. Forecast temperature, rainfall, and air quality with 94% accuracy.</div><a href="#" class="feat-link">Learn more →</a>
+    </div>
+    <div class="feat-card reveal reveal-delay-2">
+      <span class="feat-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M9 2v2M15 20v2M9 20v2M2 15h2M2 9h2M20 15h2M20 9h2"/></svg></span>
+      <div class="feat-title">Simulation Engine</div><div class="feat-desc">Physics-based and ML-hybrid engine capable of modeling millions of urban variables simultaneously in real-time.</div><a href="#" class="feat-link">Learn more →</a>
+    </div>
+    <div class="feat-card reveal reveal-delay-3">
+      <span class="feat-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg></span>
+      <div class="feat-title">Hotspot Detection</div><div class="feat-desc">Automatically identify vulnerable zones — heat islands, flood corridors, pollution clusters — down to 10m spatial resolution.</div><a href="#" class="feat-link">Learn more →</a>
+    </div>
+    <div class="feat-card reveal reveal-delay-4">
+      <span class="feat-icon"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span>
+      <div class="feat-title">Smart Recommendations</div><div class="feat-desc">Context-aware action plans ranked by ROI, feasibility, and climate impact. From policy to infrastructure to green retrofits.</div><a href="#" class="feat-link">Learn more →</a>
+    </div>
+  </div>
+</section>
+
+<section id="dashboard">
+  <div class="dash-header">
+    <h2 class="section-h2 reveal reveal-delay-1" style="text-align:center">Real-time Climate Dashboard</h2>
+    <p class="section-sub reveal reveal-delay-2" style="margin:0 auto;text-align:center">See exactly what city planners see — live metrics, risk scores, and AI-powered alerts.</p>
+  </div>
+  <div class="dash-outer reveal reveal-delay-2">
+    <div class="dash-inner">
+      <div class="dash-topbar">
+        <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+        <div class="dash-title">GaiaTwin · Climate Command Center · Chennai Metro</div>
+        <div class="dash-status"><div class="status-dot"></div>Live · AI Active</div>
+      </div>
+      <div class="dash-body">
+        <div class="dash-metric dm-temp"><div class="dm-label">Surface Temp</div><div class="dm-val"><span id="temp-val">38</span><span class="dm-unit">°C</span></div><div class="dm-change change-up">↑ 2.4° from avg</div><div class="spark" id="spark-temp"></div></div>
+        <div class="dash-metric dm-aqi"><div class="dm-label">Air Quality Index</div><div class="dm-val"><span id="aqi-val">87</span></div><div class="dm-change" style="color:#ffd600">⚠ Moderate</div><div class="spark" id="spark-aqi"></div></div>
+        <div class="dash-metric dm-risk"><div class="dm-label">Risk Score</div><div class="dm-val"><span id="risk-val">6.4</span><span class="dm-unit">/10</span></div><div class="dm-change change-up">↑ Elevated</div><div class="spark" id="spark-risk"></div></div>
+        <div class="dash-graph">
+          <div class="dg-title">Temperature Forecast · 7 Days</div>
+          <svg class="graph-svg" viewBox="0 0 240 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ade80" stop-opacity="0.35"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/></linearGradient><linearGradient id="gline" x1="0" y1="0" x2="240" y2="0"><stop offset="0%" stop-color="#4ade80"/><stop offset="50%" stop-color="#5eead4"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>
+            <line x1="0" y1="20" x2="240" y2="20" stroke="rgba(255,255,255,0.05)" stroke-width="1"/><line x1="0" y1="50" x2="240" y2="50" stroke="rgba(255,255,255,0.05)" stroke-width="1"/><line x1="0" y1="80" x2="240" y2="80" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+            <path d="M0,70 C30,60 50,40 80,45 C110,50 130,30 160,25 C190,20 210,35 240,30 L240,110 L0,110 Z" fill="url(#g1)"/>
+            <path id="graph-line" d="M0,70 C30,60 50,40 80,45 C110,50 130,30 160,25 C190,20 210,35 240,30" stroke="url(#gline)" stroke-width="2" stroke-linecap="round" stroke-dasharray="400" stroke-dashoffset="400"/>
+            <circle cx="80" cy="45" r="3" fill="#4ade80"/><circle cx="160" cy="25" r="3" fill="#5eead4"/><circle cx="240" cy="30" r="3" fill="#38bdf8"/>
+            <text x="0" y="108" fill="rgba(240,248,255,0.4)" font-size="7">Mon</text><text x="55" y="108" fill="rgba(240,248,255,0.4)" font-size="7">Wed</text><text x="115" y="108" fill="rgba(240,248,255,0.4)" font-size="7">Fri</text><text x="175" y="108" fill="rgba(240,248,255,0.4)" font-size="7">Sun</text><text x="220" y="108" fill="rgba(240,248,255,0.4)" font-size="7">Tue</text>
+          </svg>
+        </div>
+        <div class="dash-map">
+          <div class="dm-map-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></div>
+          <div class="dm-map-info"><div class="dm-map-title">Zone Risk Distribution · Bengaluru</div><div class="dm-map-sub">AI detected 3 high-risk zones requiring immediate intervention</div><div class="risk-bars"><div class="rb" style="background:#ff5252;flex:3" title="High"></div><div class="rb" style="background:#ffd600;flex:4" title="Med"></div><div class="rb" style="background:#34d399;flex:5" title="Low"></div></div></div>
+          <div style="text-align:right"><div style="font-size:.7rem;color:var(--white-dim);margin-bottom:6px">AI Confidence</div><div style="font-family:var(--font-head);font-size:1.8rem;font-weight:800;color:var(--cyan)">94<span style="font-size:1rem;opacity:.6">%</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="audience">
+  <div class="audience-header"><h2 class="section-h2 reveal reveal-delay-1" style="text-align:center">Who GaiaTwin Helps</h2></div>
+  <div class="audience-grid">
+    <div class="aud-card reveal reveal-delay-1">
+      <span class="aud-emoji"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="10" height="13"/><path d="M13 11V5L9 8"/><rect x="13" y="12" width="8" height="10"/><path d="M3 22h18"/><path d="M6 13h1M6 16h1M6 19h1M16 16h1M16 19h1"/></svg></span>
+      <div class="aud-title">City Planners</div><div class="aud-desc">Make data-driven infrastructure decisions with full climate impact modeled before a single brick is laid.</div>
+    </div>
+    <div class="aud-card reveal reveal-delay-2">
+      <span class="aud-emoji"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span>
+      <div class="aud-title">NGOs & Activists</div><div class="aud-desc">Back advocacy with hard numbers. Simulate the impact of green policies and present irrefutable evidence.</div>
+    </div>
+    <div class="aud-card reveal reveal-delay-3">
+      <span class="aud-emoji"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <div class="aud-title">Citizens</div><div class="aud-desc">Understand your neighbourhood's climate health. Get personalized tips. Be part of the solution.</div>
+    </div>
+  </div>
+</section>
+
+<section id="impact">
+  <h2 class="impact-h2 reveal reveal-delay-1">Better cities.<br><span>Smarter decisions.</span></h2>
+  <p class="impact-sub reveal reveal-delay-2">Every simulation run on GaiaTwin translates into real-world climate action — measurable, scalable, and immediate.</p>
+  <div class="impact-benefits">
+    <div class="benefit-card reveal reveal-delay-1"><div class="benefit-pct">↓30%</div><div class="benefit-label">Urban Heat Reduction</div></div>
+    <div class="benefit-card reveal reveal-delay-2"><div class="benefit-pct">↑40%</div><div class="benefit-label">Better Air Quality</div></div>
+    <div class="benefit-card reveal reveal-delay-3"><div class="benefit-pct">↓55%</div><div class="benefit-label">Flood Risk Mitigation</div></div>
+    <div class="benefit-card reveal reveal-delay-4"><div class="benefit-pct">10×</div><div class="benefit-label">Faster Decision Making</div></div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo-wrap">
+      <div class="footer-logo">
+        <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306" alt="GaiaTwin Logo" class="brand-logo-img" onerror="this.style.display='none'">
+        GaiaTwin
+      </div>
+      <div class="footer-tagline">AI Climate Oracle & Digital Twin</div>
+    </div>
+    <ul class="footer-links">
+      <li><a href="#">About</a></li>
+      <li><a href="#">Features</a></li>
+      <li><a href="#">Docs</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+    <div class="footer-socials">
+      <div class="social-btn">𝕏</div>
+      <div class="social-btn">in</div>
+      <div class="social-btn">gh</div>
+      <div class="social-btn">✉</div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-copy">© 2025 GaiaTwin. All rights reserved.</div>
+  </div>
+</footer>
+
+<script>
+window.addEventListener('load', () => { setTimeout(() => { document.getElementById('loader').classList.add('hide'); }, 1800); });
+
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; cursor.style.left = mx + 'px'; cursor.style.top = my + 'px'; });
+function animRing() { rx += (mx - rx) * 0.14; ry += (my - ry) * 0.14; ring.style.left = rx + 'px'; ring.style.top = ry + 'px'; requestAnimationFrame(animRing); }
+animRing();
+document.querySelectorAll('button, a, .feat-card, .sol-card, .aud-card, .prob-card, .social-btn').forEach(el => {
+  el.addEventListener('mouseenter', () => { ring.style.transform = 'translate(-50%,-50%) scale(1.6)'; ring.style.borderColor = 'var(--cyan)'; });
+  el.addEventListener('mouseleave', () => { ring.style.transform = 'translate(-50%,-50%) scale(1)'; ring.style.borderColor = 'var(--cyan-glow)'; });
+});
+
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => { nav.classList.toggle('scrolled', window.scrollY > 60); });
+
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 120; i++) { const s = document.createElement('div'); s.className = 'star'; const sz = Math.random() * 2.5 + .5; s.style.cssText = 'width:'+sz+'px;height:'+sz+'px;top:'+Math.random()*100+'%;left:'+Math.random()*100+'%;--d:'+(Math.random()*4+2)+'s;animation-delay:'+Math.random()*4+'s;'; starsEl.appendChild(s); }
+
+const cloudsEl = document.getElementById('clouds');
+for (let i = 0; i < 6; i++) { const c = document.createElement('div'); c.className = 'cloud'; const w = Math.random()*200+100, h = w/3; c.style.cssText = 'width:'+w+'px;height:'+h+'px;top:'+(Math.random()*50+5)+'%;--cd:'+(Math.random()*40+30)+'s;animation-delay:-'+Math.random()*30+'s;opacity:'+(Math.random()*.4+.2)+';'; cloudsEl.appendChild(c); }
+
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let W, H, pts = [];
+function resize() { W = canvas.width = canvas.offsetWidth; H = canvas.height = canvas.offsetHeight; }
+resize(); window.addEventListener('resize', resize);
+for (let i = 0; i < 60; i++) { pts.push({ x: Math.random()*W, y: Math.random()*H, vx: (Math.random()-.5)*.3, vy: (Math.random()-.5)*.3, r: Math.random()*1.5+.5, op: Math.random()*.5+.2 }); }
+function drawParticles() { ctx.clearRect(0,0,W,H); for (let i = 0; i < pts.length; i++) { const p = pts[i]; p.x += p.vx; p.y += p.vy; if (p.x < 0) p.x = W; if (p.x > W) p.x = 0; if (p.y < 0) p.y = H; if (p.y > H) p.y = 0; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fillStyle = 'rgba(74,222,128,'+p.op+')'; ctx.fill(); for (let j = i+1; j < pts.length; j++) { const q = pts[j]; const d = Math.hypot(p.x-q.x, p.y-q.y); if (d < 100) { ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.strokeStyle = 'rgba(56,189,248,'+(0.07*(1-d/100))+')'; ctx.lineWidth = .5; ctx.stroke(); } } } requestAnimationFrame(drawParticles); }
+drawParticles();
+
+function createRipple(e, btn) { const rect = btn.getBoundingClientRect(); const ripple = document.createElement('span'); ripple.className = 'ripple'; const size = Math.max(rect.width, rect.height) * 2; ripple.style.cssText = 'width:'+size+'px;height:'+size+'px;left:'+(e.clientX - rect.left - size/2)+'px;top:'+(e.clientY - rect.top - size/2)+'px;'; btn.appendChild(ripple); setTimeout(() => ripple.remove(), 600); }
+
+const revealEls = document.querySelectorAll('.reveal');
+const io = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } }); }, { threshold: .12 });
+revealEls.forEach(el => io.observe(el));
+
+const meterObserver = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { const fills = e.target.querySelectorAll('.meter-fill'); fills.forEach(f => { f.style.width = f.dataset.width + '%'; }); meterObserver.unobserve(e.target); } }); }, { threshold: .2 });
+const probSection = document.getElementById('problem');
+if (probSection) meterObserver.observe(probSection);
+
+const graphObserver = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { const line = document.getElementById('graph-line'); if (line) { line.style.transition = 'stroke-dashoffset 2s ease'; line.style.strokeDashoffset = '0'; } graphObserver.unobserve(e.target); } }); }, { threshold:.3 });
+const dashSection = document.getElementById('dashboard');
+if (dashSection) graphObserver.observe(dashSection);
+
+function buildSparks() { ['spark-temp','spark-aqi','spark-risk'].forEach(id => { const el = document.getElementById(id); if (!el) return; for (let i = 0; i < 12; i++) { const b = document.createElement('div'); b.className = 'spark-bar'; b.style.height = '2px'; b.dataset.target = (Math.random()*80+10) + '%'; b.style.transitionDelay = (i * 50) + 'ms'; el.appendChild(b); } }); }
+buildSparks();
+
+function animateCount(el, target, duration, decimals) { duration = duration || 1600; decimals = decimals || 0; let start = null, from = 0; function step(ts) { if (!start) start = ts; const prog = Math.min((ts-start)/duration, 1); const ease = 1 - Math.pow(1-prog, 3); const val = from + (target-from)*ease; el.textContent = decimals ? val.toFixed(1) : Math.round(val); if (prog < 1) requestAnimationFrame(step); } requestAnimationFrame(step); }
+const counterObserver = new IntersectionObserver((entries) => { entries.forEach(e => { if (e.isIntersecting) { animateCount(document.getElementById('temp-val'), 38); animateCount(document.getElementById('aqi-val'), 87); animateCount(document.getElementById('risk-val'), 6.4, 1600, 1); setTimeout(() => { document.querySelectorAll('.spark-bar').forEach(b => { b.style.height = b.dataset.target; }); }, 300); counterObserver.unobserve(e.target); } }); }, { threshold:.4 });
+if (dashSection) counterObserver.observe(dashSection);
+
+window.addEventListener('scroll', () => { const sy = window.scrollY; const sky = document.querySelector('.hero-sky'); if (sky) sky.style.transform = 'translateY('+sy*.25+'px)'; });
+</script>
+</body>
+</html>

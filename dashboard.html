@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+{% raw %}
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GaiaTwin — Bangalore Environmental Intelligence</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+:root{
+  --bg:#051210;--bg-mid:#0c1f21;--card:rgba(12,46,44,0.55);
+  --border:rgba(94,234,212,0.2);--accent:#4ade80;--accent2:#0ea5e9;
+  --cyan-glow:rgba(94,234,212,0.42);--cyan-dim:rgba(74,222,128,0.14);
+  --blue-light:#93c5fd;
+  --danger:#ff3355;--warning:#f0b429;
+  --fg:#ecfdf5;--fg-dim:rgba(236,253,245,0.68);--muted:#4a7060;
+  --glass:rgba(12,50,48,0.52);
+  --font-head:'Syne',sans-serif;--font-body:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font-body);background:var(--bg);color:var(--fg);overflow:hidden;height:100vh;width:100vw}
+.font-syne{font-family:var(--font-head)}
+.font-orbitron{font-family:var(--font-head)}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--accent);border-radius:4px}
+#map{width:100%;height:100vh;z-index:1}
+.leaflet-container{background:var(--bg)!important}
+.leaflet-control-zoom a{background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--border)!important;backdrop-filter:blur(12px)}
+.leaflet-control-attribution{display:none!important}
+#particles{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.3}
+.scanlines{position:fixed;top:0;left:0;width:100%;height:100%;z-index:9998;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px)}
+#topbar{position:fixed;top:0;left:0;right:0;z-index:1000;padding:0 32px;height:64px;display:flex;align-items:center;justify-content:space-between;background:rgba(5,22,20,0.88);border-bottom:1px solid rgba(74,222,128,0.15);backdrop-filter:blur(20px)}
+/* Nav */
+#mainNav{display:flex;align-items:center;gap:6px;margin:0 auto;padding:0 24px}
+.nav-item{position:relative;padding:8px 16px;border-radius:40px;font-family:var(--font-body);font-size:.85rem;font-weight:500;letter-spacing:.4px;color:var(--fg-dim);cursor:pointer;transition:all .25s;text-decoration:none;display:flex;align-items:center;gap:7px;border:1px solid transparent}
+.nav-item:hover{color:var(--accent);background:var(--cyan-dim);border-color:rgba(74,222,128,0.18)}
+.nav-item.active{color:var(--accent);background:var(--cyan-dim);border-color:rgba(74,222,128,0.3);box-shadow:0 0 18px rgba(74,222,128,0.15)}
+.nav-item .nav-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent);flex-shrink:0}
+/* User area */
+.user-area{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.user-btn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--border);background:var(--glass);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .3s;color:var(--fg-dim);font-size:14px;position:relative}
+.user-btn:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 16px rgba(74,222,128,0.2)}
+.user-avatar{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(74,222,128,0.4);background:linear-gradient(135deg,#134e4a,#0c2a28);display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-head);font-size:.75rem;font-weight:700;color:var(--accent);transition:all .3s;letter-spacing:.5px}
+.user-avatar:hover{border-color:var(--accent);box-shadow:0 0 16px rgba(74,222,128,0.3)}
+.logout-btn{padding:7px 16px;border-radius:40px;border:1px solid rgba(74,222,128,0.35);background:transparent;color:var(--accent);font-family:var(--font-body);font-size:.8rem;font-weight:500;cursor:pointer;transition:all .25s;display:flex;align-items:center;gap:6px;letter-spacing:.3px}
+.logout-btn:hover{background:var(--cyan-dim);border-color:var(--accent);box-shadow:0 0 20px rgba(74,222,128,0.2)}
+/* User dropdown */
+.user-dropdown{position:absolute;top:calc(100% + 8px);right:0;width:200px;background:rgba(10,35,33,0.97);border:1px solid var(--border);border-radius:14px;padding:8px;backdrop-filter:blur(24px);opacity:0;pointer-events:none;transform:translateY(-6px);transition:all .25s cubic-bezier(.16,1,.3,1);z-index:2000}
+.user-dropdown.open{opacity:1;pointer-events:auto;transform:translateY(0)}
+.ud-info{padding:10px 12px 12px;border-bottom:1px solid rgba(74,222,128,0.1);margin-bottom:6px}
+.ud-name{font-family:var(--font-head);font-size:.85rem;font-weight:700;color:var(--fg)}
+.ud-role{font-size:.73rem;color:var(--muted);margin-top:2px}
+.ud-item{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;font-size:.82rem;color:var(--fg-dim);cursor:pointer;transition:all .2s}
+.ud-item:hover{background:var(--cyan-dim);color:var(--accent)}
+.ud-item i{width:14px;text-align:center;font-size:12px}
+
+#searchBtn{position:fixed;top:80px;left:20px;z-index:1000;display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:12px;border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(20px);cursor:pointer;transition:all .35s ease;color:var(--fg);font-family:var(--font-body);font-size:13px;font-weight:500;min-width:160px}
+#searchBtn:hover{border-color:rgba(0,232,176,0.5);box-shadow:0 0 30px rgba(0,232,176,0.15);transform:translateY(-1px)}
+#searchBtn:hover .sb-icon{color:var(--accent);text-shadow:0 0 12px var(--accent)}
+#searchBtn .sb-icon{color:var(--muted);transition:all .35s ease;font-size:12px}
+#searchOverlay{position:fixed;top:124px;left:20px;z-index:500;width:min(360px,85vw);transition:all .5s cubic-bezier(.16,1,.3,1)}
+#searchOverlay.hidden-state{opacity:0;pointer-events:none;transform:translateY(-12px) scale(0.96)}
+.search-box{background:var(--glass);border:1px solid var(--border);border-radius:14px;padding:16px;backdrop-filter:blur(24px);position:relative;overflow:hidden}
+.search-box::before{content:'';position:absolute;top:-1px;left:15%;right:15%;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scanH 3s ease-in-out infinite}
+@keyframes scanH{0%,100%{left:15%;right:15%;opacity:.3}50%{left:5%;right:5%;opacity:1}}
+.search-input{width:100%;background:rgba(74,222,128,0.04);border:1px solid rgba(74,222,128,0.15);border-radius:10px;padding:11px 14px 11px 38px;color:var(--fg);font-size:13px;font-family:var(--font-body);outline:none;transition:all .3s}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 20px rgba(0,232,176,0.15)}
+.search-input::placeholder{color:var(--muted);font-size:12px}
+.search-results{max-height:200px;overflow-y:auto;margin-top:6px}
+.search-item{padding:9px 10px;cursor:pointer;border-radius:8px;transition:all .3s;display:flex;align-items:center;gap:10px;border:1px solid transparent}
+.search-item:hover{background:rgba(0,232,176,0.08);border-color:rgba(0,232,176,0.2);box-shadow:0 0 20px rgba(0,232,176,0.1);transform:translateX(3px)}
+
+.ward-glow-area{opacity:0.9;transition:all .6s cubic-bezier(.16,1,.3,1)}
+.ward-glow-area:hover{opacity:1;filter:brightness(1.3)}
+
+.area-hl{stroke:var(--accent);stroke-width:2.5;stroke-opacity:.9;fill-opacity:.18;fill:var(--accent);stroke-dasharray:10 5;animation:hlDash 1.8s linear infinite;transition:fill .5s,stroke .5s,fill-opacity .5s,stroke-opacity .5s}
+.area-hl.hl-yellow{stroke:#f0b429;fill:#f0b429}
+.area-hl.hl-red{stroke:#ff3355;fill:#ff3355}
+@keyframes hlDash{to{stroke-dashoffset:-30}}
+
+.area-hl-inner{fill-opacity:.1;fill:var(--accent);transition:fill .5s}
+.area-hl-inner.hl-yellow{fill:#f0b429}
+.area-hl-inner.hl-red{fill:#ff3355}
+
+#blueCard{position:fixed;z-index:800;pointer-events:none;transition:all .55s cubic-bezier(.16,1,.3,1);opacity:0;transform:translateY(12px) scale(0.92)}
+#blueCard.visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.bc-inner{background:rgba(10,32,28,0.96);border:1px solid rgba(74,222,128,0.25);border-radius:16px;padding:0;backdrop-filter:blur(24px);width:280px;overflow:hidden;position:relative}
+.bc-inner::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,rgba(74,222,128,0.7),rgba(14,165,233,0.5),rgba(74,222,128,0.3))}
+.bc-inner::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(74,222,128,0.2),transparent)}
+.bc-header{padding:16px 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(74,222,128,0.12)}
+.bc-ward{font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:1px}
+.bc-health{display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:9px;font-weight:700;letter-spacing:.5px}
+.bc-health .h-dot{width:6px;height:6px;border-radius:50%;animation:hBlink 1.5s ease-in-out infinite}
+@keyframes hBlink{0%,100%{opacity:1}50%{opacity:.3}}
+.bc-stats{padding:14px 18px 16px;display:flex;gap:0}
+.bc-stat{flex:1;text-align:center;padding:0 4px}
+.bc-stat+.bc-stat{border-left:1px solid rgba(74,222,128,0.1)}
+.bc-stat-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;font-size:12px}
+.bc-stat-val{font-family:var(--font-head);font-size:18px;font-weight:900;line-height:1.2}
+.bc-stat-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+.bc-stat-sub{font-size:8px;margin-top:3px;font-weight:600}
+.bc-flood-bar{margin:0 18px 16px;height:4px;border-radius:4px;background:rgba(255,255,255,0.06);overflow:hidden}
+.bc-flood-fill{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.bc-flood-label{display:flex;justify-content:space-between;padding:0 18px 14px;font-size:9px}
+.bc-flood-label span:first-child{color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.bc-flood-label span:last-child{font-weight:700}
+
+#sidebar{position:fixed;top:0;right:0;width:min(440px,92vw);height:100vh;z-index:900;background:linear-gradient(180deg,rgba(8,26,22,0.97),rgba(5,18,16,0.99));border-left:1px solid var(--border);backdrop-filter:blur(30px);transform:translateX(100%);transition:transform .65s cubic-bezier(.16,1,.3,1);overflow-y:auto;overflow-x:hidden}
+#sidebar.open{transform:translateX(0)}
+.sidebar-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(8,26,22,0.97);backdrop-filter:blur(20px);z-index:10}
+.sidebar-close{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.sidebar-close:hover{border-color:var(--danger);color:var(--danger);background:rgba(255,51,85,0.1)}
+
+.metric-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:16px 24px}
+.metric-tab{padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px;font-family:var(--font-body);font-weight:500;transition:all .35s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.metric-tab:hover{border-color:rgba(74,222,128,0.4);color:var(--fg);background:rgba(74,222,128,0.08);box-shadow:0 0 20px rgba(74,222,128,0.12);transform:translateY(-2px)}
+.metric-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(74,222,128,0.1);box-shadow:0 0 25px rgba(74,222,128,0.18)}
+.metric-tab .tab-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 24px 16px}
+.stat-card{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:14px 10px;text-align:center;transition:all .4s cubic-bezier(.16,1,.3,1);position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;bottom:-50%;left:-30%;right:-30%;height:100%;border-radius:50%;background:radial-gradient(ellipse,rgba(74,222,128,0.18),transparent 70%);opacity:0;transition:all .4s ease;pointer-events:none}
+.stat-card::before{content:'';position:absolute;inset:-2px;border-radius:inherit;background:linear-gradient(135deg,rgba(74,222,128,0.3),rgba(74,222,128,0.08));opacity:0;transition:opacity .4s;z-index:-1;filter:blur(6px)}
+.stat-card:hover{border-color:rgba(74,222,128,0.6)!important;transform:translateY(-5px) scale(1.02);box-shadow:0 0 40px rgba(74,222,128,0.2),0 15px 40px rgba(0,0,0,0.3)}
+.stat-card:hover::after{opacity:1;bottom:-35%}.stat-card:hover::before{opacity:1}
+.stat-value{font-family:var(--font-head);font-size:17px;font-weight:700;line-height:1.2;position:relative;z-index:1}
+.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px;position:relative;z-index:1}
+.stat-change{font-size:10px;margin-top:3px;font-weight:600;position:relative;z-index:1}
+.stat-change.up{color:var(--danger)}.stat-change.down{color:var(--accent)}
+
+.chart-wrap{padding:0 24px 20px;min-height:220px}
+.chart-wrap canvas{width:100%!important;height:220px!important}
+
+.pie-section{padding:20px 24px;border-top:1px solid var(--border);position:relative}
+.pie-section::before{content:'';position:absolute;top:-1px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+.pie-wrap{display:flex;align-items:center;gap:20px}
+.pie-canvas-wrap{width:170px;height:170px;flex-shrink:0;position:relative}
+.pie-canvas-wrap canvas{width:170px!important;height:170px!important}
+/* Center score overlay inside doughnut */
+.pie-center-score{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:5}
+.pie-center-score .pcs-val{font-family:var(--font-head);font-size:28px;font-weight:900;line-height:1;transition:color .5s}
+.pie-center-score .pcs-of{font-family:var(--font-head);font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:2px}
+.pie-center-score .pcs-label{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.pie-legend{display:flex;flex-direction:column;gap:10px;flex:1}
+.pie-legend-item{display:flex;align-items:center;gap:8px}
+.pie-legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.pie-legend-label{font-size:11px;color:var(--muted);flex:1}
+.pie-legend-val{font-family:var(--font-head);font-size:13px;font-weight:700}
+
+.area-section{padding:0 24px 24px;border-top:1px solid var(--border);position:relative}
+.area-section::before{content:'';position:absolute;top:-1px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+.area-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-top:16px}
+.area-card{background:var(--glass);border:1px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;transition:all .4s cubic-bezier(.16,1,.3,1);position:relative;overflow:hidden}
+.area-card::after{content:'';position:absolute;bottom:-50%;left:-30%;right:-30%;height:100%;border-radius:50%;opacity:0;transition:all .4s ease;pointer-events:none}
+.area-card:hover{border-color:rgba(0,232,176,0.5);transform:translateY(-5px) scale(1.03);box-shadow:0 0 40px rgba(0,232,176,0.2),0 10px 30px rgba(0,0,0,0.3)}
+.area-card:hover::after{opacity:1;bottom:-35%}
+.area-card.safe-ac::after{background:radial-gradient(ellipse,rgba(74,222,128,0.2),transparent 70%)}
+.area-card.safe-ac{border-color:rgba(74,222,128,0.2)}
+.area-card.safe-ac:hover{border-color:rgba(74,222,128,0.6);box-shadow:0 0 40px rgba(74,222,128,0.2),0 10px 30px rgba(0,0,0,0.3)}
+.area-card.med-ac::after{background:radial-gradient(ellipse,rgba(240,180,41,0.25),transparent 70%)}
+.area-card.med-ac{border-color:rgba(240,180,41,0.2)}
+.area-card.med-ac:hover{border-color:rgba(240,180,41,0.6);box-shadow:0 0 40px rgba(240,180,41,0.25),0 10px 30px rgba(0,0,0,0.3)}
+.area-card.crit-ac::after{background:radial-gradient(ellipse,rgba(255,51,85,0.25),transparent 70%)}
+.area-card.crit-ac{border-color:rgba(255,51,85,0.2)}
+.area-card.crit-ac:hover{border-color:rgba(255,51,85,0.6);box-shadow:0 0 40px rgba(255,51,85,0.25),0 10px 30px rgba(0,0,0,0.3)}
+.area-card.total-ac::after{background:radial-gradient(ellipse,rgba(0,212,255,0.25),transparent 70%)}
+.area-card.total-ac{border-color:rgba(0,212,255,0.2)}
+.area-card.total-ac:hover{border-color:rgba(0,212,255,0.6);box-shadow:0 0 40px rgba(0,212,255,0.25),0 10px 30px rgba(0,0,0,0.3)}
+.area-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:14px;position:relative;z-index:1}
+.area-val{font-family:var(--font-head);font-size:22px;font-weight:900;line-height:1.2;position:relative;z-index:1}
+.area-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px;position:relative;z-index:1}
+
+.glow-marker{position:relative}
+.glow-marker .marker-core{width:14px;height:14px;border-radius:50%;position:relative;z-index:2;transition:all .3s}
+.glow-marker .marker-pulse{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;opacity:.2;animation:markerPulse 2.5s ease-out infinite;z-index:1}
+.glow-marker.h-green .marker-core{border:2px solid rgba(0,232,176,0.6);background:rgba(0,232,176,0.15);box-shadow:0 0 4px rgba(0,232,176,0.2)}
+.glow-marker.h-green .marker-pulse{background:rgba(0,232,176,0.3)}
+.glow-marker.h-yellow .marker-core{border:2px solid rgba(240,180,41,0.6);background:rgba(240,180,41,0.12);box-shadow:0 0 4px rgba(240,180,41,0.2)}
+.glow-marker.h-yellow .marker-pulse{background:rgba(240,180,41,0.25)}
+.glow-marker.h-red .marker-core{border:2px solid rgba(255,51,85,0.6);background:rgba(255,51,85,0.15);box-shadow:0 0 4px rgba(255,51,85,0.2)}
+.glow-marker.h-red .marker-pulse{background:rgba(255,51,85,0.3)}
+@keyframes markerPulse{0%{transform:translate(-50%,-50%) scale(1);opacity:.2}100%{transform:translate(-50%,-50%) scale(3);opacity:0}}
+
+#wardCards{display:none!important}
+
+#regionBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:800;transition:all .5s cubic-bezier(.16,1,.3,1);opacity:0;pointer-events:none}
+#regionBar.visible{opacity:1;pointer-events:auto}
+.region-bar-inner{display:flex;align-items:center;gap:20px;padding:12px 28px;border-radius:16px;background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(24px);white-space:nowrap;transition:all .35s}
+.region-bar-inner:hover{border-color:rgba(74,222,128,0.4);box-shadow:0 4px 30px rgba(74,222,128,0.15);transform:translateY(-2px)}
+
+.leaflet-popup{animation:popupIn .4s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes popupIn{from{opacity:0;transform:translateY(8px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+.leaflet-popup-content-wrapper{background:rgba(8,26,22,0.97)!important;border:1px solid rgba(74,222,128,0.25)!important;border-radius:16px!important;backdrop-filter:blur(24px)!important;color:var(--fg)!important;box-shadow:0 12px 48px rgba(0,0,0,0.6)!important;padding:0!important;overflow:hidden;min-width:240px!important}
+.leaflet-popup-tip{background:rgba(8,26,22,0.97)!important}
+.leaflet-popup-close-button{color:var(--muted)!important;font-size:18px!important;top:8px!important;right:10px!important;width:28px!important;height:28px!important;display:flex!important;align-items:center;justify-content:center;border-radius:8px;transition:all .2s}
+.leaflet-popup-close-button:hover{color:var(--accent)!important;background:rgba(74,222,128,0.1)!important}
+.popup-inner{padding:18px 20px 16px;position:relative}
+.popup-inner::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.popup-inner.pop-green::before{background:linear-gradient(90deg,rgba(74,222,128,0.6),rgba(14,165,233,0.4))}
+.popup-inner.pop-yellow::before{background:linear-gradient(90deg,rgba(240,180,41,0.6),rgba(255,170,0,0.4))}
+.popup-inner.pop-red::before{background:linear-gradient(90deg,rgba(255,51,85,0.6),rgba(204,0,51,0.4))}
+.popup-ward-name{font-family:var(--font-head);font-size:13px;font-weight:700;margin-bottom:4px}
+.popup-health-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:6px;font-size:10px;font-weight:600;letter-spacing:.5px;margin-bottom:12px}
+.popup-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.popup-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:8px 10px;transition:all .3s}
+.popup-stat:hover{background:rgba(74,222,128,0.07);border-color:rgba(74,222,128,0.2);box-shadow:0 0 15px rgba(74,222,128,0.1);transform:translateY(-1px)}
+.popup-stat-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.popup-stat-val{font-family:var(--font-head);font-size:14px;font-weight:700;margin-top:2px}
+.popup-cta{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:10px;background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.2);color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;transition:all .3s;font-family:var(--font-body)}
+.popup-cta:hover{background:rgba(74,222,128,0.18);border-color:rgba(74,222,128,0.5);box-shadow:0 0 25px rgba(74,222,128,0.2);transform:translateY(-1px)}
+
+#toastContainer{position:fixed;top:80px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 20px;border-radius:12px;background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(20px);font-size:13px;transform:translateX(120%);transition:all .4s cubic-bezier(.16,1,.3,1);display:flex;align-items:center;gap:10px}
+.toast.show{transform:translateX(0)}
+.toast.toast-danger{border-color:rgba(255,51,85,0.4)}.toast.toast-warning{border-color:rgba(240,180,41,0.4)}.toast.toast-success{border-color:rgba(0,232,176,0.4)}
+
+.section-label{font-family:var(--font-head);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);padding:16px 24px 8px;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border)}
+.ai-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.2);color:var(--accent2);font-size:9px;font-family:var(--font-head);letter-spacing:1px}
+.ai-dot{width:4px;height:4px;border-radius:50%;background:var(--accent2);animation:aiBlink 1.5s ease-in-out infinite}
+@keyframes aiBlink{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes fadeSlideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.anim-in{animation:fadeSlideUp .5s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes scorePulse{0%,100%{filter:drop-shadow(0 0 6px currentColor)}50%{filter:drop-shadow(0 0 14px currentColor)}}
+.pcs-val{animation:scorePulse 2.5s ease-in-out infinite}
+@media(max-width:640px){#sidebar{width:100vw}.stat-row{grid-template-columns:repeat(2,1fr)}.area-grid{grid-template-columns:repeat(2,1fr)}#searchOverlay{left:10px;width:calc(100vw - 20px)}.bc-inner{width:240px}.bc-stat-val{font-size:15px}.pie-wrap{flex-direction:column;align-items:center}.pie-legend{flex-direction:row;flex-wrap:wrap;justify-content:center}.pcs-val{font-size:24px!important}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important}}
+</style>
+</head>
+
+<body>
+<canvas id="particles"></canvas>
+<div class="scanlines"></div>
+
+<header id="topbar">
+  <!-- Logo -->
+  <div class="flex items-center gap-2" style="flex-shrink:0;min-width:160px">
+    <img src="https://z-cdn-media.chatglm.cn/files/3977447a-97f5-4955-ace4-aef966fdbc33.jpg?auth_key=1878332263-c3d0cf18bfec40eab5c5583e8625ff73-0-21202f366d8996b67ba4b0c32b54c306"
+      alt="GaiaTwin Logo"
+      style="width:46px;height:46px;object-fit:contain;mix-blend-mode:screen;filter:brightness(1.2) contrast(1.1);-webkit-mask-image:radial-gradient(ellipse 65% 65% at 50% 50%,black 30%,transparent 72%);mask-image:radial-gradient(ellipse 65% 65% at 50% 50%,black 30%,transparent 72%);border:none;box-shadow:none"
+      onerror="this.style.display='none'">
+    <div>
+      <div class="font-syne" style="font-size:1.1rem;font-weight:800;letter-spacing:-0.5px;background:linear-gradient(135deg,var(--accent) 0%,var(--blue-light) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">GaiaTwin</div>
+    </div>
+  </div>
+<!-- Navigation -->
+<nav id="mainNav">
+
+  <a href="/whatif" class="nav-item">
+    <i class="fas fa-flask" style="font-size:11px"></i>
+    What If Sim
+  </a>
+
+  <a href="#" class="nav-item" id="navMissions" onclick="showMissions(); return false;">
+    <i class="fas fa-rocket" style="font-size:11px"></i>
+    Missions
+  </a>
+
+  <a href="#" class="nav-item active" id="navDashboard">
+    <span class="nav-dot"></span>
+    Dashboard
+  </a>
+
+</nav>
+  <!-- Right: status + user -->
+  <div class="user-area">
+    <div class="ai-badge"><span class="ai-dot"></span>AI LIVE</div>
+    <div class="hidden sm:flex items-center gap-2 text-xs" style="color:var(--muted)">
+      <i class="fas fa-satellite-dish" style="color:var(--accent);font-size:10px"></i>
+      <span id="clockDisplay">--:--:--</span>
+    </div>
+    <!-- User avatar with dropdown -->
+    <div style="position:relative">
+      <div class="user-avatar" id="userAvatarBtn">AM</div>
+
+      <div class="user-dropdown" id="userDropdown">
+        <div class="ud-info">
+        <div class="ud-name">Arjun Mehta</div>
+      <div class="ud-role">Environmental Analyst</div>
+    </div>
+
+    <a href="/userinfo" class="ud-item" style="text-decoration:none;color:inherit;">
+     <i class="fas fa-user"></i>My Profile
+    </a>
+
+    <div class="ud-item">
+     <i class="fas fa-gear"></i>Settings
+    </div>
+
+    <div class="ud-item">
+     <i class="fas fa-bell"></i>Notifications
+    </div>
+
+    <a href="/logout" class="ud-item" style="text-decoration:none;color:inherit;">
+      <i class="fas fa-sign-out-alt"></i>Logout
+    </a>
+  </div>
+</div>
+    <!-- Logout -->
+    <button class="logout-btn" id="logoutBtn" aria-label="Log out">
+      <i class="fas fa-arrow-right-from-bracket" style="font-size:11px"></i>
+      <span class="hidden sm:inline">Logout</span>
+    </button>
+  </div>
+</header>
+
+<button id="searchBtn" aria-label="Open ward search">
+  <i class="fas fa-location-crosshairs sb-icon"></i>
+  <span class="sb-text" id="searchBtnText">Enter Location</span>
+</button>
+
+<div id="searchOverlay" class="hidden-state">
+  <div class="search-box">
+    <div class="relative">
+      <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-xs" style="color:var(--muted)"></i>
+      <input type="text" class="search-input" id="searchInput" placeholder="Search wards..." autocomplete="off" aria-label="Search Bangalore wards">
+    </div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+</div>
+
+<div id="blueCard">
+  <div class="bc-inner">
+    <div class="bc-header">
+      <div class="bc-ward" id="bcWard" style="color:var(--accent2)">--</div>
+      <div class="bc-health" id="bcHealth" style="background:rgba(0,232,176,0.12);border:1px solid rgba(0,232,176,0.25);color:#00e8b0">
+        <span class="h-dot" style="background:#00e8b0"></span>
+        <span id="bcHealthText">Healthy</span>
+      </div>
+    </div>
+    <div class="bc-stats">
+      <div class="bc-stat">
+        <div class="bc-stat-icon" style="background:rgba(0,232,176,0.1);color:#00e8b0"><i class="fas fa-smog"></i></div>
+        <div class="bc-stat-val" id="bcAqi" style="color:#00e8b0">--</div>
+        <div class="bc-stat-label">AQI</div>
+        <div class="bc-stat-sub" id="bcAqiSub" style="color:var(--muted)">--</div>
+      </div>
+      <div class="bc-stat">
+        <div class="bc-stat-icon" style="background:rgba(255,107,107,0.1);color:#ff6b6b"><i class="fas fa-temperature-half"></i></div>
+        <div class="bc-stat-val" id="bcTemp" style="color:#ff6b6b">--</div>
+        <div class="bc-stat-label">Temp</div>
+        <div class="bc-stat-sub" id="bcTempSub" style="color:var(--muted)">--</div>
+      </div>
+      <div class="bc-stat">
+        <div class="bc-stat-icon" style="background:rgba(0,212,255,0.1);color:#00d4ff"><i class="fas fa-cloud-rain"></i></div>
+        <div class="bc-stat-val" id="bcRain" style="color:#00d4ff">--</div>
+        <div class="bc-stat-label">Rain</div>
+        <div class="bc-stat-sub" id="bcRainSub" style="color:var(--muted)">--</div>
+      </div>
+    </div>
+    <div class="bc-flood-label">
+      <span><i class="fas fa-water" style="color:#f0b429;margin-right:4px;font-size:9px"></i>Flood Risk</span>
+      <span id="bcFloodPct" style="color:#f0b429">--%</span>
+    </div>
+    <div class="bc-flood-bar">
+      <div class="bc-flood-fill" id="bcFloodBar" style="width:0;background:linear-gradient(90deg,#00e8b0,#f0b429,#ff3355)"></div>
+    </div>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<div id="regionBar">
+  <div class="region-bar-inner">
+    <div class="flex items-center gap-2">
+      <div class="w-2.5 h-2.5 rounded-full" id="regionDot"></div>
+      <span class="font-orbitron text-xs font-bold tracking-wider" id="regionName">--</span>
+    </div>
+    <div style="width:1px;height:16px;background:var(--border)"></div>
+    <span class="text-xs" style="color:var(--muted)" id="regionAQI">AQI --</span>
+    <div style="width:1px;height:16px;background:var(--border)"></div>
+    <span class="text-xs" style="color:var(--muted)" id="regionTemp">--°C</span>
+    <button onclick="closeSidebar()" class="text-xs ml-2 px-3 py-1 rounded-lg" style="border:1px solid var(--border);color:var(--muted);background:transparent;cursor:pointer" aria-label="Close"><i class="fas fa-times"></i></button>
+  </div>
+</div>
+
+<aside id="sidebar" role="complementary" aria-label="Region Analytics">
+  <div class="sidebar-header">
+    <div>
+      <div class="font-orbitron text-sm font-bold tracking-wider" id="sidebarTitle">WARD</div>
+      <div class="text-[10px] mt-1" style="color:var(--muted)" id="sidebarSubtitle">Analytics</div>
+    </div>
+    <button class="sidebar-close" onclick="closeSidebar()" aria-label="Close sidebar"><i class="fas fa-times"></i></button>
+  </div>
+  <nav class="metric-tabs" role="tablist">
+    <button class="metric-tab active" data-metric="aqi" role="tab" aria-selected="true"><span class="tab-dot" style="background:var(--accent)"></span>AQI</button>
+    <button class="metric-tab" data-metric="temperature" role="tab"><span class="tab-dot" style="background:#ff6b6b"></span>Temperature</button>
+    <button class="metric-tab" data-metric="rainfall" role="tab"><span class="tab-dot" style="background:var(--accent2)"></span>Rainfall</button>
+    <button class="metric-tab" data-metric="humidity" role="tab"><span class="tab-dot" style="background:#a78bfa"></span>Humidity</button>
+    <button class="metric-tab" data-metric="floodRisk" role="tab"><span class="tab-dot" style="background:#f0b429"></span>Flood Risk</button>
+    <button class="metric-tab" data-metric="noise" role="tab"><span class="tab-dot" style="background:#f472b6"></span>Noise</button>
+  </nav>
+  <div class="stat-row" id="statRow"></div>
+  <div class="section-label">7-Day Trend <span class="ai-badge ml-auto"><span class="ai-dot"></span>PREDICTED</span></div>
+  <div class="chart-wrap"><canvas id="metricChart"></canvas></div>
+  <div class="pie-section">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="font-orbitron text-xs font-bold tracking-wider" style="color:var(--accent)">WARD HEALTH</div>
+      <div class="ai-badge"><span class="ai-dot"></span>AI SCORE</div>
+    </div>
+    <div class="pie-wrap">
+      <div class="pie-canvas-wrap">
+        <canvas id="pieChart"></canvas>
+        <!-- Center score overlay -->
+        <div class="pie-center-score">
+          <div class="pcs-val" id="pieScoreVal" style="color:var(--accent)">--</div>
+          <div class="pcs-of">/ 100</div>
+          <div class="pcs-label">Health</div>
+        </div>
+      </div>
+      <div class="pie-legend" id="pieLegend"></div>
+    </div>
+  </div>
+  <div class="area-section">
+    <div class="section-label" style="padding-left:0;padding-right:0">Area Summary <span class="ai-badge ml-auto"><span class="ai-dot"></span>LIVE</span></div>
+    <div class="area-grid" id="areaGrid"></div>
+  </div>
+  <div style="height:40px"></div>
+</aside>
+
+<div id="toastContainer"></div>
+{% raw %}
+<script>
+  window.state = {
+  userPoints: 12400,
+  missionsDone: 12,
+  completedMissions: new Set(),
+  activeMissionId: null,
+  taskProgress: {},
+  uploadedProof: {},
+  rewardPending: null,
+  simMissionId: null,
+  simSliderValue: 1000,
+};
+let wardData = [];
+
+async function loadWards() {
+  try {
+    const res = await fetch("/api/wards");
+    wardData = await res.json();
+    console.log("WARD DATA:", wardData);
+
+    // IMPORTANT: initialize extra computed data AFTER fetching
+    wardData.forEach((w, i) => {
+      w.boundary = generateBoundary(w.lat, w.lng, i);
+      initTrends(w);
+    });
+
+    // now start the app
+    initMap();
+
+  } catch (err) {
+    console.error("Failed to load wards:", err);
+  }
+}
+
+loadWards();
+
+function generateBoundary(lat,lng,seed){
+  const r=0.013+((seed*7)%5)*0.001;
+  const pts=[];const sides=8;const offset=(seed*13)%360;
+  for(let i=0;i<sides;i++){
+    const angle=(offset+i*(360/sides))*Math.PI/180;
+    const jitter=1+(((seed*(i+3)*17)%11)-5)*0.025;
+    pts.push([lat+r*jitter*Math.cos(angle),lng+r*jitter*Math.sin(angle)*(1/Math.cos(lat*Math.PI/180))]);
+  }
+  return pts;
+}
+
+function getAbbrev(name){
+  const parts=name.replace(/Layout|Road|Nagar|Puram/i,'').trim().split(/\s+/);
+  if(parts.length>=2)return(parts[0][0]+parts[parts.length-1][0]).toUpperCase();
+  return name.substring(0,2).toUpperCase();
+}
+
+function generateTrend(b,v){const d=[];let val=b;for(let i=6;i>=0;i--){val+=(Math.random()-0.5)*v;val=Math.max(0,val);d.push(parseFloat(val.toFixed(1)));}d[6]=b;return d;}
+function initTrends(w){w.trends={aqi:generateTrend(w.aqi,12),temperature:generateTrend(w.temp,1.2),rainfall:generateTrend(w.rainfall,10),humidity:generateTrend(w.humidity,3),floodRisk:generateTrend(w.floodRisk,6),noise:generateTrend(w.noise,5)};}
+wardData.forEach(w=>initTrends(w));
+
+let selectedWard=null,activeMetric='aqi',metricChart=null,pieChart=null,map,markers=[],wardGlowLayers=[],highlightLayer=null,highlightInner=null,sidebarOpen=false,searchOpen=false;
+const metrics={aqi:{label:'AQI',unit:'',color:'#00e8b0',min:0,max:300},temperature:{label:'Temperature',unit:'°C',color:'#ff6b6b',min:15,max:50},rainfall:{label:'Rainfall',unit:'mm',color:'#00d4ff',min:0,max:200},humidity:{label:'Humidity',unit:'%',color:'#a78bfa',min:20,max:100},floodRisk:{label:'Flood Risk',unit:'%',color:'#f0b429',min:0,max:100},noise:{label:'Noise Level',unit:'dB',color:'#f472b6',min:30,max:120}};
+
+function getFactorScores(w){const aqS=Math.max(0,100-w.aqi*0.5);const tpS=Math.max(0,100-Math.abs(w.temp-24)*6);const wqS=w.waterQuality;const nsS=Math.max(0,100-w.noise*0.7);const frS=Math.max(0,100-w.floodRisk*1.1);return{air:aqS,temperature:tpS,water:wqS,noise:nsS,flood:frS};}
+function getHealthScore(w){const f=getFactorScores(w);return Math.round(f.air*0.25+f.temperature*0.15+f.water*0.25+f.noise*0.15+f.flood*0.20);}
+function getCityHealthScore(){return Math.round(wardData.reduce((s,w)=>s+getHealthScore(w),0)/wardData.length);}
+function getHealthTier(s){return s>=60?'green':s>=40?'yellow':'red';}
+function getHealthColor(t){return t==='green'?'#00e8b0':t==='yellow'?'#f0b429':'#ff3355';}
+function getHealthLabel(t){return t==='green'?'Healthy':t==='yellow'?'Moderate':'At Risk';}
+function getAQIColor(v){if(v<=50)return'#00e8b0';if(v<=100)return'#88cc44';if(v<=150)return'#f0b429';if(v<=200)return'#ff6644';return'#ff3355';}
+function getAQILevel(v){if(v<=50)return'Good';if(v<=100)return'Moderate';if(v<=150)return'Unhealthy';if(v<=200)return'Very Unhealthy';return'Hazardous';}
+function getLastChange(a){return(!a||a.length<2)?0:a[6]-a[5];}
+function fmtC(v){return(v>=0?'+':'')+v.toFixed(1);}
+function getAreaCounts(){let safe=0,med=0,crit=0;wardData.forEach(w=>{const s=getHealthScore(w),t=getHealthTier(s);if(t==='green')safe++;else if(t==='yellow')med++;else crit++;});return{safe,medium:med,critical:crit,total:wardData.length};}
+
+function showToast(msg,type='info'){const c=document.getElementById('toastContainer'),t=document.createElement('div');t.className=`toast toast-${type}`;const ic={info:'fa-info-circle',success:'fa-check-circle',warning:'fa-exclamation-triangle',danger:'fa-radiation'};t.innerHTML=`<i class="fas ${ic[type]||ic.info}" style="color:var(--${type==='info'?'accent2':type})"></i><span>${msg}</span>`;c.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400);},3500);}
+function updateClock(){document.getElementById('clockDisplay').textContent=new Date().toLocaleTimeString('en-US',{hour12:false});}
+setInterval(updateClock,1000);updateClock();
+
+/* Particles */
+(function(){const cv=document.getElementById('particles'),cx=cv.getContext('2d');let w,h,ps=[];function rs(){w=cv.width=window.innerWidth;h=cv.height=window.innerHeight;}rs();window.addEventListener('resize',rs);for(let i=0;i<50;i++)ps.push({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,r:Math.random()*1.5+0.5,o:Math.random()*0.5+0.2});function dr(){cx.clearRect(0,0,w,h);ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=w;if(p.x>w)p.x=0;if(p.y<0)p.y=h;if(p.y>h)p.y=0;cx.beginPath();cx.arc(p.x,p.y,Math.max(0.5,p.r),0,Math.PI*2);cx.fillStyle=`rgba(0,232,176,${p.o})`;cx.fill();});for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){const dx=ps[i].x-ps[j].x,dy=ps[i].y-ps[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<130){cx.beginPath();cx.moveTo(ps[i].x,ps[i].y);cx.lineTo(ps[j].x,ps[j].y);cx.strokeStyle=`rgba(0,232,176,${0.05*(1-d/130)})`;cx.lineWidth=0.5;cx.stroke();}}requestAnimationFrame(dr);}dr();})();
+
+/* ===== MAP INIT ===== */
+function initMap(){
+  map=L.map('map',{center:[12.9716,77.5946],zoom:12,zoomControl:false,attributionControl:false,minZoom:11,maxZoom:18});
+  L.control.zoom({position:'bottomleft'}).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd'}).addTo(map);
+
+  wardData.forEach(ward=>{
+    const s=getHealthScore(ward);const tier=getHealthTier(s);
+    let fillColor,fillOpacity,borderColor;
+    if(tier==='green'){fillColor='#00e8b0';fillOpacity=0.22;borderColor='#00e8b0';}
+    else if(tier==='yellow'){fillColor='#f0b429';fillOpacity=0.20;borderColor='#f0b429';}
+    else{fillColor='#ff3355';fillOpacity=0.22;borderColor='#ff3355';}
+    const poly=L.polygon(ward.boundary,{color:borderColor,weight:1.5,opacity:0.7,fillColor,fillOpacity,className:'ward-glow-area'}).addTo(map);
+    poly.on('click',()=>selectWard(ward));
+    poly.on('mouseover',function(){this.setStyle({fillOpacity:fillOpacity+0.12,weight:2.5,opacity:1});});
+    poly.on('mouseout',function(){if(!selectedWard||ward.id!==selectedWard.id)this.setStyle({fillOpacity,weight:1.5,opacity:0.7});});
+    wardGlowLayers.push(poly);
+  });
+
+  wardData.forEach(ward=>{
+    const s=getHealthScore(ward);const tier=getHealthTier(s);const color=getHealthColor(tier);
+    const bgC=tier==='green'?'rgba(0,232,176,0.9)':tier==='yellow'?'rgba(240,180,41,0.9)':'rgba(255,51,85,0.9)';
+    const textC=tier==='green'?'#040a0d':tier==='yellow'?'#1a0f00':'#ffffff';
+    const abbrev=getAbbrev(ward.name);
+    const icon=L.divIcon({className:'',html:`<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center"><div style="position:absolute;width:36px;height:36px;border-radius:50%;background:${bgC};opacity:0.2;animation:markerPulse 2.5s ease-out infinite"></div><div style="width:36px;height:36px;border-radius:50%;background:${bgC};display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:10px;font-weight:700;color:${textC};letter-spacing:0.5px;box-shadow:0 0 16px ${bgC}80,0 0 40px ${bgC}30;position:relative;z-index:2;transition:all .3s;cursor:pointer">${abbrev}</div></div>`,iconSize:[36,36],iconAnchor:[18,18]});
+    const marker=L.marker([ward.lat,ward.lng],{icon}).addTo(map);
+    marker.on('click',()=>selectWard(ward));
+    marker.bindPopup(buildPopup(ward),{closeButton:true,maxWidth:280,offset:[0,-10]});
+    markers.push(marker);
+  });
+  map.on('move zoom moveend zoomend',updateBlueCardPos);
+}
+
+function buildPopup(w){
+  const s=getHealthScore(w),tier=getHealthTier(s),color=getHealthColor(tier),label=getHealthLabel(tier);
+  const popCls=tier==='green'?'pop-green':tier==='yellow'?'pop-yellow':'pop-red';
+  const tagBg=color+'18',tagBorder=color+'40';
+  return `<div class="popup-inner ${popCls}"><div class="popup-ward-name" style="color:${color}">${w.name}</div><div class="popup-health-tag" style="background:${tagBg};border:1px solid ${tagBorder};color:${color}"><span style="width:6px;height:6px;border-radius:50%;background:${color};display:inline-block"></span>${label} &mdash; ${s}/100</div><div class="popup-stats-grid"><div class="popup-stat"><div class="popup-stat-label">AQI</div><div class="popup-stat-val" style="color:${getAQIColor(w.aqi)}">${w.aqi}</div></div><div class="popup-stat"><div class="popup-stat-label">Temperature</div><div class="popup-stat-val" style="color:#ff6b6b">${w.temp}°C</div></div><div class="popup-stat"><div class="popup-stat-label">Rainfall</div><div class="popup-stat-val" style="color:#00d4ff">${w.rainfall}mm</div></div><div class="popup-stat"><div class="popup-stat-label">Humidity</div><div class="popup-stat-val" style="color:#a78bfa">${w.humidity}%</div></div><div class="popup-stat"><div class="popup-stat-label">Flood Risk</div><div class="popup-stat-val" style="color:${w.floodRisk>40?'#f0b429':'#00e8b0'}">${w.floodRisk}%</div></div><div class="popup-stat"><div class="popup-stat-label">Noise</div><div class="popup-stat-val" style="color:#f472b6">${w.noise}dB</div></div></div><div class="popup-cta" onclick="selectWard(wardData.find(x=>x.id===${w.id}))"><i class="fas fa-chart-line" style="font-size:11px"></i>View Full Analytics</div></div>`;
+}
+
+function highlightArea(ward){
+  clearHighlight();
+  const tier=getHealthTier(getHealthScore(ward));
+  const hlClass=tier==='green'?'':tier==='yellow'?' hl-yellow':' hl-red';
+  const fColor=tier==='green'?'#00e8b0':tier==='yellow'?'#f0b429':'#ff3355';
+  highlightInner=L.polygon(ward.boundary,{className:'area-hl-inner'+hlClass,color:'transparent',weight:0,fillColor:fColor,fillOpacity:0.12}).addTo(map);
+  highlightLayer=L.polygon(ward.boundary,{className:'area-hl'+hlClass,color:fColor,weight:3,opacity:1,fillColor:fColor,fillOpacity:0.2,dashArray:'12 6'}).addTo(map);
+  wardGlowLayers.forEach((gl,i)=>{
+    const w=wardData[i];
+    if(w.id!==ward.id){gl.setStyle({fillOpacity:0.06,opacity:0.25,weight:0.5});}
+    else{gl.setStyle({fillOpacity:0.35,opacity:1,weight:2.5});}
+  });
+}
+
+function clearHighlight(){
+  if(highlightLayer){map.removeLayer(highlightLayer);highlightLayer=null;}
+  if(highlightInner){map.removeLayer(highlightInner);highlightInner=null;}
+  wardGlowLayers.forEach((gl,i)=>{
+    const w=wardData[i];const tier=getHealthTier(getHealthScore(w));
+    const fColor=tier==='green'?'#00e8b0':tier==='yellow'?'#f0b429':'#ff3355';
+    const fOp=tier==='green'?0.22:tier==='yellow'?0.20:0.22;
+    gl.setStyle({fillOpacity:fOp,opacity:0.7,weight:1.5,color:fColor,fillColor:fColor});
+  });
+}
+
+function showBlueCard(w){
+  const s=getHealthScore(w),tier=getHealthTier(s),color=getHealthColor(tier),label=getHealthLabel(tier);
+  const aqiC=getAQIColor(w.aqi);
+  document.getElementById('bcWard').textContent=w.name.toUpperCase();
+  document.getElementById('bcWard').style.color='var(--accent2)';
+  const hEl=document.getElementById('bcHealth');
+  hEl.style.background=color+'18';hEl.style.borderColor=color+'35';hEl.style.color=color;
+  hEl.querySelector('.h-dot').style.background=color;
+  document.getElementById('bcHealthText').textContent=label;
+  document.getElementById('bcAqi').textContent=w.aqi;document.getElementById('bcAqi').style.color=aqiC;
+  document.getElementById('bcAqiSub').textContent=getAQILevel(w.aqi);document.getElementById('bcAqiSub').style.color=aqiC;
+  document.getElementById('bcTemp').textContent=w.temp+'°C';
+  document.getElementById('bcTempSub').textContent=w.temp>29?'Above normal':'Normal';
+  document.getElementById('bcTempSub').style.color=w.temp>29?'#ff6b6b':'var(--muted)';
+  document.getElementById('bcRain').textContent=w.rainfall+'mm';
+  document.getElementById('bcRainSub').textContent=w.rainfall>65?'Heavy':'Normal';
+  document.getElementById('bcRainSub').style.color=w.rainfall>65?'#00d4ff':'var(--muted)';
+  const fC=w.floodRisk>50?'#ff3355':w.floodRisk>35?'#f0b429':'#00e8b0';
+  document.getElementById('bcFloodPct').textContent=w.floodRisk+'%';document.getElementById('bcFloodPct').style.color=fC;
+  document.getElementById('bcFloodBar').style.width=w.floodRisk+'%';
+  const el=document.getElementById('blueCard');el.classList.add('visible');
+  requestAnimationFrame(()=>updateBlueCardPos());
+}
+function hideBlueCard(){document.getElementById('blueCard').classList.remove('visible');}
+
+function updateBlueCardPos(){
+  if(!selectedWard||!map)return;
+  const el=document.getElementById('blueCard');
+  if(!el.classList.contains('visible'))return;
+  const pt=map.latLngToContainerPoint([selectedWard.lat,selectedWard.lng]);
+  const isMobile=window.innerWidth<640;const cardW=isMobile?240:280;
+  let left=pt.x+24,top=pt.y-70;
+  if(left+cardW>window.innerWidth-20)left=pt.x-cardW-24;
+  if(left<10)left=10;if(top<80)top=80;
+  if(top+200>window.innerHeight-60)top=window.innerHeight-260;
+  el.style.left=left+'px';el.style.top=top+'px';
+}
+
+/* Search */
+const searchBtn=document.getElementById('searchBtn');
+const searchBtnText=document.getElementById('searchBtnText');
+const searchOverlay=document.getElementById('searchOverlay');
+const searchInput=document.getElementById('searchInput');
+const searchResults=document.getElementById('searchResults');
+
+searchBtn.addEventListener('click',()=>{
+  searchOpen=!searchOpen;
+  if(searchOpen){searchOverlay.classList.remove('hidden-state');searchInput.focus();}
+  else{searchOverlay.classList.add('hidden-state');}
+});
+searchInput.addEventListener('input',function(){
+  const q=this.value.toLowerCase().trim();
+  if(q.length<1){searchResults.innerHTML='';return;}
+  const m=wardData.filter(w=>w.name.toLowerCase().includes(q)).slice(0,8);
+  if(!m.length){searchResults.innerHTML='<div style="padding:12px;text-align:center;color:var(--muted);font-size:12px">No wards found</div>';return;}
+  searchResults.innerHTML=m.map(w=>{const s=getHealthScore(w),t=getHealthTier(s),c=getHealthColor(t);return`<div class="search-item" onclick="selectWard(wardData.find(x=>x.id===${w.id}))"><div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${c};box-shadow:0 0 8px ${c}60"></div><div class="flex-1"><div class="text-sm font-semibold">${w.name}</div><div class="text-[10px]" style="color:var(--muted)">${getHealthLabel(t)} · AQI ${w.aqi} · ${w.temp}°C</div></div><i class="fas fa-chevron-right text-[9px]" style="color:var(--muted)"></i></div>`;}).join('');
+});
+searchInput.addEventListener('keydown',function(e){if(e.key==='Enter'){const f=searchResults.querySelector('.search-item');if(f)f.click();}});
+
+function selectWard(ward){
+  if(!ward)return;
+  localStorage.setItem("selectedWard", JSON.stringify(ward));
+  selectedWard=ward;map.closePopup();
+  map.flyTo([ward.lat,ward.lng],14,{duration:1.2});
+  searchInput.value=ward.name;searchBtnText.textContent=ward.name;
+  searchOverlay.classList.add('hidden-state');searchOpen=false;
+  highlightArea(ward);showBlueCard(ward);openSidebar();
+  const s=getHealthScore(ward),tier=getHealthTier(s),color=getHealthColor(tier);
+  document.getElementById('regionBar').classList.add('visible');
+  document.getElementById('regionName').textContent=ward.name.toUpperCase();
+  document.getElementById('regionAQI').textContent=`AQI ${ward.aqi}`;document.getElementById('regionAQI').style.color=getAQIColor(ward.aqi);
+  document.getElementById('regionTemp').textContent=`${ward.temp}°C`;
+  document.getElementById('regionDot').style.background=color;document.getElementById('regionDot').style.boxShadow=`0 0 8px ${color}60`;
+  document.getElementById('sidebarTitle').textContent=ward.name.toUpperCase();
+  document.getElementById('sidebarSubtitle').textContent=`Ward #${ward.id} · ${getHealthLabel(tier)} Zone`;
+  updateStats();updateChart();updatePieChart();updateAreaCards();
+  showToast(`Connected to ${ward.name} — ${getHealthLabel(tier)}`,'success');
+}
+
+function openSidebar(){sidebarOpen=true;document.getElementById('sidebar').classList.add('open');}
+function closeSidebar(){
+  sidebarOpen=false;document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('regionBar').classList.remove('visible');
+  hideBlueCard();clearHighlight();map.closePopup();
+  searchInput.value='';searchBtnText.textContent='Enter Location';
+  map.flyTo([12.9716,77.5946],12,{duration:1});selectedWard=null;
+  if(metricChart){metricChart.destroy();metricChart=null;}
+  if(pieChart){pieChart.destroy();pieChart=null;}
+}
+
+document.querySelectorAll('.metric-tab').forEach(tab=>{
+  tab.addEventListener('click',function(){
+    document.querySelectorAll('.metric-tab').forEach(t=>{t.classList.remove('active');t.setAttribute('aria-selected','false');});
+    this.classList.add('active');this.setAttribute('aria-selected','true');
+    activeMetric=this.dataset.metric;if(selectedWard)updateChart();
+  });
+});
+
+function updateStats(){
+  if(!selectedWard)return;const w=selectedWard;
+  const s=[{l:'AQI',v:w.aqi,c:getAQIColor(w.aqi),ch:getLastChange(w.trends.aqi)},{l:'Temp',v:w.temp+'°C',c:'#ff6b6b',ch:getLastChange(w.trends.temperature)},{l:'Rain',v:w.rainfall+'mm',c:'#00d4ff',ch:getLastChange(w.trends.rainfall)},{l:'Humidity',v:w.humidity+'%',c:'#a78bfa',ch:getLastChange(w.trends.humidity)},{l:'Flood',v:w.floodRisk+'%',c:'#f0b429',ch:getLastChange(w.trends.floodRisk)},{l:'Noise',v:w.noise+'dB',c:'#f472b6',ch:getLastChange(w.trends.noise)}];
+  document.getElementById('statRow').innerHTML=s.map(x=>`<div class="stat-card card-glow anim-in" style="animation-delay:${Math.random()*0.15}s"><div class="stat-value" style="color:${x.c}">${x.v}</div><div class="stat-label">${x.l}</div><div class="stat-change ${x.ch>=0?'up':'down'}">${fmtC(x.ch)}</div></div>`).join('');
+}
+
+function updateChart(){
+  if(!selectedWard)return;const m=metrics[activeMetric];
+  const labels=[];const now=new Date();
+  for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);labels.push(d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}));}
+  const data=selectedWard.trends[activeMetric];
+  if(metricChart)metricChart.destroy();
+  const ctx=document.getElementById('metricChart').getContext('2d');
+  const gr=ctx.createLinearGradient(0,0,0,220);gr.addColorStop(0,m.color+'30');gr.addColorStop(0.5,m.color+'08');gr.addColorStop(1,m.color+'00');
+  metricChart=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:m.label,data,borderColor:m.color,backgroundColor:gr,borderWidth:2.5,fill:true,tension:0.45,pointRadius:4,pointHoverRadius:7,pointBackgroundColor:'#051210',pointBorderColor:m.color,pointBorderWidth:2,pointHoverBackgroundColor:m.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},interaction:{intersect:false,mode:'index'},plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(5,18,16,0.96)',borderColor:m.color+'40',borderWidth:1,titleColor:'#ecfdf5',bodyColor:m.color,bodyFont:{family:'Syne',weight:'700',size:14},titleFont:{family:'DM Sans',size:11},padding:12,cornerRadius:10,displayColors:false,callbacks:{label:c=>`${c.parsed.y} ${m.unit}`}}},scales:{x:{grid:{color:'rgba(255,255,255,0.03)',drawBorder:false},ticks:{color:'#4a7060',font:{family:'DM Sans',size:10},maxRotation:0,maxTicksLimit:4},border:{display:false}},y:{grid:{color:'rgba(255,255,255,0.03)',drawBorder:false},ticks:{color:'#4a7060',font:{family:'DM Sans',size:10},padding:8},border:{display:false},suggestedMin:m.min,suggestedMax:m.max}}}});
+}
+
+function updatePieChart(){
+  if(!selectedWard)return;
+  const f=getFactorScores(selectedWard);
+  const score=getHealthScore(selectedWard);
+  const tier=getHealthTier(score);
+  const scoreColor=getHealthColor(tier);
+
+  /* Update center score overlay */
+  const scoreEl=document.getElementById('pieScoreVal');
+  scoreEl.textContent=score;
+  scoreEl.style.color=scoreColor;
+
+  const labels=['Air Quality','Temperature','Water Quality','Noise Level','Flood Safety'];
+  const values=[f.air,f.temperature,f.water,f.noise,f.flood];
+  const colors=['#00e8b0','#ff6b6b','#00d4ff','#f472b6','#f0b429'];
+  const hoverColors=['#33edc4','#ff8a8a','#44ddff','#f79bcb','#f5c44d'];
+  if(pieChart)pieChart.destroy();
+  const ctx=document.getElementById('pieChart').getContext('2d');
+  pieChart=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data:values,backgroundColor:colors,hoverBackgroundColor:hoverColors,borderColor:'rgba(5,18,16,0.9)',borderWidth:3,hoverBorderColor:'rgba(5,18,16,0.9)',hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:true,cutout:'62%',animation:{animateRotate:true,duration:1000,easing:'easeOutQuart'},plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(5,18,16,0.96)',borderColor:'rgba(74,222,128,0.2)',borderWidth:1,titleColor:'#ecfdf5',bodyFont:{family:'Syne',weight:'700',size:13},titleFont:{family:'DM Sans',size:11},padding:12,cornerRadius:10,displayColors:true,boxPadding:4,callbacks:{label:c=>`${c.label}: ${c.parsed.toFixed(0)}/100`}}}}});
+  document.getElementById('pieLegend').innerHTML=labels.map((l,i)=>{const v=values[i];const vc=v>=60?'#00e8b0':v>=40?'#f0b429':'#ff3355';return`<div class="pie-legend-item"><div class="pie-legend-dot" style="background:${colors[i]};box-shadow:0 0 6px ${colors[i]}60"></div><span class="pie-legend-label">${l}</span><span class="pie-legend-val" style="color:${vc}">${v.toFixed(0)}</span></div>`;}).join('');
+}
+
+function updateAreaCards(){
+  const c=getAreaCounts();
+  document.getElementById('areaGrid').innerHTML=`
+    <div class="area-card safe-ac anim-in" style="animation-delay:0s"><div class="area-icon" style="background:rgba(0,232,176,0.12);color:#00e8b0"><i class="fas fa-shield-halved"></i></div><div class="area-val" style="color:#00e8b0">${c.safe}</div><div class="area-label">Safe Areas</div></div>
+    <div class="area-card med-ac anim-in" style="animation-delay:0.1s"><div class="area-icon" style="background:rgba(240,180,41,0.12);color:#f0b429"><i class="fas fa-triangle-exclamation"></i></div><div class="area-val" style="color:#f0b429">${c.medium}</div><div class="area-label">Medium Areas</div></div>
+    <div class="area-card crit-ac anim-in" style="animation-delay:0.2s"><div class="area-icon" style="background:rgba(255,51,85,0.12);color:#ff3355"><i class="fas fa-skull-crossbones"></i></div><div class="area-val" style="color:#ff3355">${c.critical}</div><div class="area-label">Critical Areas</div></div>
+    <div class="area-card total-ac anim-in" style="animation-delay:0.3s"><div class="area-icon" style="background:rgba(0,212,255,0.12);color:#00d4ff"><i class="fas fa-map-location-dot"></i></div><div class="area-val" style="color:#00d4ff">${c.total}</div><div class="area-label">Total Areas</div></div>
+  `;
+}
+
+/* ===== LIVE UPDATE ===== */
+function liveUpdate(){
+  wardData.forEach(w=>{
+    w.aqi=Math.max(10,w.aqi+Math.round((Math.random()-0.5)*4));
+    w.temp=parseFloat((w.temp+(Math.random()-0.5)*0.3).toFixed(1));
+    w.rainfall=Math.max(0,w.rainfall+Math.round((Math.random()-0.5)*2));
+    w.humidity=Math.max(20,Math.min(100,w.humidity+Math.round((Math.random()-0.5)*1.5)));
+    w.floodRisk=Math.max(0,Math.min(100,w.floodRisk+Math.round((Math.random()-0.5)*2)));
+    w.noise=Math.max(30,Math.min(120,w.noise+Math.round((Math.random()-0.5)*1.5)));
+    Object.keys(w.trends).forEach(k=>{w.trends[k].shift();w.trends[k].push(w[k]);});
+  });
+
+  wardGlowLayers.forEach((gl,i)=>{
+    const w=wardData[i];const s=getHealthScore(w);const tier=getHealthTier(s);
+    const fColor=tier==='green'?'#00e8b0':tier==='yellow'?'#f0b429':'#ff3355';
+    const fOp=tier==='green'?0.22:tier==='yellow'?0.20:0.22;
+    if(!selectedWard||w.id!==selectedWard.id){gl.setStyle({fillColor:fColor,color:fColor,fillOpacity:fOp,opacity:0.7,weight:1.5});}
+    else{gl.setStyle({fillColor:fColor,color:fColor,fillOpacity:0.35,opacity:1,weight:2.5});}
+  });
+
+  markers.forEach((mk,i)=>{
+    const w=wardData[i];const s=getHealthScore(w);const tier=getHealthTier(s);const color=getHealthColor(tier);
+    const bgC=tier==='green'?'rgba(0,232,176,0.9)':tier==='yellow'?'rgba(240,180,41,0.9)':'rgba(255,51,85,0.9)';
+    const textC=tier==='green'?'#040a0d':tier==='yellow'?'#1a0f00':'#ffffff';
+    const abbrev=getAbbrev(w.name);
+    const icon=L.divIcon({className:'',html:`<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center"><div style="position:absolute;width:36px;height:36px;border-radius:50%;background:${bgC};opacity:0.2;animation:markerPulse 2.5s ease-out infinite"></div><div style="width:36px;height:36px;border-radius:50%;background:${bgC};display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:10px;font-weight:700;color:${textC};letter-spacing:0.5px;box-shadow:0 0 16px ${bgC}80,0 0 40px ${bgC}30;position:relative;z-index:2;transition:all .3s;cursor:pointer">${abbrev}</div></div>`,iconSize:[36,36],iconAnchor:[18,18]});
+    mk.setIcon(icon);mk.setPopupContent(buildPopup(w));
+  });
+
+  if(selectedWard&&sidebarOpen){
+    const w=wardData.find(x=>x.id===selectedWard.id);
+    if(w){selectedWard=w;const s=getHealthScore(w),tier=getHealthTier(s),color=getHealthColor(tier);
+      highlightArea(w);showBlueCard(w);
+      document.getElementById('regionAQI').textContent=`AQI ${w.aqi}`;document.getElementById('regionAQI').style.color=getAQIColor(w.aqi);
+      document.getElementById('regionTemp').textContent=`${w.temp}°C`;document.getElementById('regionDot').style.background=color;
+      document.getElementById('sidebarSubtitle').textContent=`Ward #${w.id} · ${getHealthLabel(tier)} Zone`;
+      updateStats();updateChart();updatePieChart();updateAreaCards();
+    }
+  }
+}
+setInterval(liveUpdate,8000);
+
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){if(searchOpen){searchOverlay.classList.add('hidden-state');searchOpen=false;}else if(sidebarOpen)closeSidebar();}
+  if(e.key==='/'&&!sidebarOpen&&!searchOpen){e.preventDefault();searchOpen=true;searchOverlay.classList.remove('hidden-state');searchInput.focus();}
+});
+
+setTimeout(()=>showToast('GaiaTwin AI online — 24 Bangalore wards monitored','success'),1200);
+setTimeout(()=>showToast('Green = Healthy · Yellow = Moderate · Red = At Risk','info'),3200);
+
+// User dropdown
+const avatarBtn = document.getElementById('userAvatarBtn');
+const userDropdown = document.getElementById('userDropdown');
+if(avatarBtn && userDropdown){
+  avatarBtn.addEventListener('click', e => { e.stopPropagation(); userDropdown.classList.toggle('open'); });
+  document.addEventListener('click', () => userDropdown.classList.remove('open'));
+}
+
+// Logout button
+const logoutBtn = document.getElementById('logoutBtn');
+if(logoutBtn){
+  logoutBtn.addEventListener('click', () => {
+    window.location.href = "/logout";
+  });
+}
+
+// Nav active state
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', function(e){
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+function showMissions() {
+  window.location.href = "/missions";
+}
+
+function showWelcome() {
+  window.state.activeMissionId = null;
+  showPanel('panel-welcome');
+}
+function selectMission(id) {
+  console.log("Mission selected:", id);
+
+  window.state.activeMissionId = id;
+
+  // OPTIONAL: switch to missions panel if you have it
+  if (typeof showPanel === "function") {
+    showPanel("panel-missions");
+  }
+}
+function toggleTask(taskId) {
+  console.log("Toggle task:", taskId);
+
+  if (!window.state.taskProgress) {
+    window.state.taskProgress = {};
+  }
+
+  window.state.taskProgress[taskId] =
+    !window.state.taskProgress[taskId];
+}
+// expose globally
+window.showMissions = showMissions;
+window.showWelcome = showWelcome;
+// ════════════════════════════════════════════════
+//  MAKE FUNCTIONS GLOBAL (IMPORTANT FIX)
+// ════════════════════════════════════════════════
+
+window.showMissions = showMissions;
+window.showWelcome = showWelcome;
+window.selectMission = selectMission;
+window.toggleTask = toggleTask;
+
+</script>
+<script>
+function saveProfile() {
+  fetch("/api/profile", {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: document.getElementById("nameInput").value,
+      avatar: document.getElementById("avatarInput").value
+    })
+  }).then(() => {
+    alert("Profile updated!");
+    loadProfile(); // refresh UI instantly
+  });
+}
+
+function loadProfile() {
+  fetch("/api/profile")
+    .then(res => res.json())
+    .then(data => {
+
+      const nameEl = document.getElementById("userName");
+      const avatarEl = document.getElementById("userAvatarBtn");
+
+      if (nameEl) nameEl.innerText = data.name;
+      if (avatarEl) avatarEl.innerText = data.avatar;
+
+    });
+}
+
+// run on page load
+loadProfile();
+</script>
+</body>
+</html>
+{% endraw %}
